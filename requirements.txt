@@ -1,0 +1,39 @@
+groq==1.7.0
+cachetools
+python-dotenv
+
+# CLI / Terminal UI
+rich>=14.0.0
+
+# Tokens
+transformers
+tokenizers
+openai
+together
+
+# Chunking
+chonkie
+langchain-text-splitters
+
+# Search
+sentence-transformers>=6.3.0
+faiss-cpu
+weaviate-client==4.25.1
+
+# Evals
+ragas
+arize-phoenix
+
+# Core RAG + LlamaIndex hybrid retrieval & reranking dependencies
+llama-index-core>=0.14.25
+llama-index-retrievers-bm25>=0.7.1
+llama-index-embeddings-huggingface>=0.9.0
+llama-index-postprocessor-sbert-rerank>=0.7.0
+llama-index-readers-file>=0.7.0
+
+# Web app
+fastapi>=0.115
+gradio>=6,<7
+httpx
+uvicorn>=0.30
+python-multipart>=0.0.9

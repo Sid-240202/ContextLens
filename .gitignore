@@ -1,0 +1,27 @@
+# Credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+
+# Python environments, bytecode, and build tools
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+build/
+dist/
+
+# Local documents, persisted indexes, and UI artifacts
+*.pdf
+/rag_index/
+.gradio/
+
+# Editor and operating system files
+.DS_Store
+.idea/
+.vscode/
