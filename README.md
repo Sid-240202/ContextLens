@@ -40,10 +40,10 @@ Open the **Evaluation** tab or run `python -m RAG.eval` for a JSON report.
 | Layer | Measurements |
 | --- | --- |
 | Retrieval | Page-level hit rate, recall, MRR, and NDCG. Compares hybrid retrieval with and without reranking for exact-term and paraphrase questions. |
-| Grounding | LLM-judged faithfulness, citation accuracy, abstention, and use of follow-up context. |
+| Grounding | Ragas Faithfulness, citation accuracy, abstention, and use of follow-up context. |
 | System | p50 and p95 latency for cache hits and misses, cache isolation across histories, and literal braces in retrieved text. |
 
-The default evaluation uses local retrieval and a stubbed completion, so its latency excludes Groq. Enable **Live Groq grounding checks** or run `python -m RAG.eval --live` to measure generation. That mode sends questions, retrieved excerpts, and follow-up context to Groq. The labeled retrieval set covers six questions about the NIST sample and is intended as a regression check.
+The default evaluation uses local retrieval and a stubbed completion, so its latency excludes Groq. Enable **Live Groq grounding checks** or run `python -m RAG.eval --live` to measure generation and score each retrieval arm with Ragas Context Precision and Context Recall against reference answers. That mode sends questions, retrieved excerpts, and follow-up context to Groq. The labeled retrieval set covers six questions about the NIST sample and is intended as a regression check.
 
 ## Project layout
 
