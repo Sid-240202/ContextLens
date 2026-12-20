@@ -1,6 +1,6 @@
 # ContextLens
 
-ContextLens is a PDF question-answering app that combines BM25 keyword search and semantic vector search with Groq answers that cite the source PDF and page. The same app includes an evaluation dashboard for testing when reranking helps and how the system behaves with and without a cache hit.
+Ask questions about a PDF, check the cited pages, and compare retrieval results with and without reranking. ContextLens combines BM25 keyword search with semantic search, then uses Groq to answer from the retrieved passages. The evaluation dashboard shows which pages each method found and whether the answer is supported by the evidence.
 
 ## How it works
 
@@ -12,9 +12,11 @@ The local app uses **FastAPI** for the API and **Gradio** for Chat and Evaluatio
 
 ## Quick start
 
-Tested with Python 3.12. From the repository root, create the environment and install the dependencies.
+Tested with Python 3.12. Clone the project and install the dependencies.
 
 ```bash
+git clone https://github.com/Sid-240202/ContextLens.git
+cd ContextLens
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -31,7 +33,17 @@ python main.py
 
 Open [the local app](http://127.0.0.1:7860) and ask **“What are the four functions of the AI Risk Management Framework?”** The first run may download model weights. The API docs are at [`/docs`](http://127.0.0.1:7860/docs).
 
-For a terminal run, edit `user_questions` in [`RAG/prompts.py`](RAG/prompts.py) and use `python main.py --cli`. You can also run a question against a different file with `python main.py path/to/document.pdf`.
+## Try an evaluation question
+
+In [`RAG/prompts.py`](RAG/prompts.py), replace the active `user_questions` assignment with one of the saved questions.
+
+```python
+user_questions = GOVERN_5_1_QUESTION
+```
+
+Run `python main.py --cli` and check the answer against page 24 of the NIST PDF. To see how the model handles a question outside the document, try `user_questions = ABSTENTION_QUESTIONS[0]`. To ask the active question about another PDF, run `python main.py path/to/document.pdf`.
+
+The active question also drives the cache test. The full evaluation still runs its own cases. If you change what a retrieval question asks, update its expected pages and reference answer in [`RAG/eval.py`](RAG/eval.py). Keep the judge prompts fixed when comparing retrieval settings.
 
 ## Evaluation
 
@@ -51,7 +63,7 @@ The default evaluation uses local retrieval and a stubbed completion, so its lat
 | --- | --- |
 | [`main.py`](main.py) | Starts the web app or runs the saved CLI question |
 | [`RAG/pipeline.py`](RAG/pipeline.py) | Ingestion, retrieval, reranking, and answer generation |
-| [`RAG/prompts.py`](RAG/prompts.py) | Prompt templates and the active CLI question |
+| [`RAG/prompts.py`](RAG/prompts.py) | Chat templates, CLI question, evaluation inputs, and judge prompts |
 | [`RAG/eval.py`](RAG/eval.py) | Evaluation cases, scoring, and JSON reports |
 | [`server/`](server/) | FastAPI endpoints and Gradio UI |
 

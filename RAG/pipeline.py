@@ -35,8 +35,10 @@ from dotenv import load_dotenv
 
 if __package__:
     from . import prompts
+    from .completion import CompletionClient
 else:
     import prompts
+    from completion import CompletionClient
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INDEX_DIR = PROJECT_ROOT / "rag_index"
@@ -84,7 +86,7 @@ class RAGPipeline:
             chat_store=SimpleChatStore(),
             chat_store_key="default",
         )
-        self.client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+        self.client: CompletionClient = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 
     def _build_hybrid_retriever(self) -> Optional[QueryFusionRetriever]:
         if self.vector_index is None or self.bm25_retriever is None:
