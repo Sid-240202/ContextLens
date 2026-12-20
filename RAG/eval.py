@@ -387,10 +387,12 @@ def main():
 
             rag = pipeline.RAGPipeline(**settings)
             judge_model = args.judge_model or rag.llm_model
-            client = resources.enter_context(OpenAI(
-                api_key=os.environ["GROQ_API_KEY"],
-                base_url=str(rag.client.base_url).rstrip("/") + "/openai/v1",
-            ))
+            client = resources.enter_context(
+                OpenAI(
+                    api_key=os.environ["GROQ_API_KEY"],
+                    base_url="https://api.groq.com/openai/v1",
+                )
+            )
             llm = llm_factory(judge_model, provider="groq", client=client)
             faithfulness_metric = Faithfulness(llm=llm)
             retrieval_metrics = {
