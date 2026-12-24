@@ -18,6 +18,10 @@ dist/
 
 # Local documents, persisted indexes, and UI artifacts
 *.pdf
+/resumes/
+/Updated_Resumes.zip
+/eval.json
+/eval_top[0-9]*.json
 /rag_index/
 .gradio/
 

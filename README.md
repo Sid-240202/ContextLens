@@ -8,13 +8,13 @@ On six questions about the NIST AI Risk Management Framework 1.0, the default pi
 
 | Method | k | Hit@k | Top-1 accuracy | Recall@k | MRR@k | nDCG@k |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hybrid | 5 | 0.833 | 0.500 | 0.750 | 0.597 | 0.591 |
-| Hybrid | 3 | 0.667 | 0.500 | 0.583 | 0.556 | 0.519 |
+| Hybrid | 5 | 1.000 | 0.500 | 0.917 | 0.644 | 0.667 |
+| Hybrid | 3 | 0.833 | 0.500 | 0.750 | 0.611 | 0.602 |
 | Hybrid + cross-encoder | 3 | 1.000 | 0.667 | 0.917 | 0.833 | 0.836 |
 
 ### Choosing the candidate limit
 
-The pipeline and evaluator share a default of `top_k=10`. It tied 15 for the best ranking scores and took less time in these local runs. Each run used `BAAI/bge-small-en-v1.5` embeddings, `BAAI/bge-reranker-base` reranking and a local stub for answer generation. Timings are machine-specific medians across the six reranked queries.
+The pipeline and evaluator share a default of `top_k=10`. In the earlier 70% semantic and 30% BM25 comparison below, 10 tied 15 for the best ranking scores and took less time in these local runs. Each run used `BAAI/bge-small-en-v1.5` embeddings, `BAAI/bge-reranker-base` reranking and a local stub for answer generation. Timings are machine-specific medians across the six reranked queries.
 
 | Candidate limit | MRR@3 | nDCG@3 | Median query time |
 | ---: | ---: | ---: | ---: |
@@ -26,7 +26,7 @@ The pipeline and evaluator share a default of `top_k=10`. It tied 15 for the bes
 ## How it works
 
 1. **Ingest.** LlamaIndex reads PDFs, splits pages into hierarchical chunks, and saves an embedded vector index and the chunks for reuse.
-2. **Retrieve.** The pipeline weights semantic search at 70% and BM25 at 30%. It selects up to 10 candidate pages and reranks up to two passages per page. The best passage from each of the three highest-scoring pages goes to Groq.
+2. **Retrieve.** The pipeline weights semantic search at 80% and BM25 at 20%. It selects up to 10 candidate pages and reranks up to two passages per page. The best passage from each of the three highest-scoring pages goes to Groq.
 3. **Answer.** Groq receives the selected chunks, page labels, and recent conversation. The system prompt asks for evidence-based answers and explicit abstention when the retrieved context is insufficient.
 
 The local app uses **FastAPI** for the API and **Gradio** for Chat and Evaluation. Web chats keep their histories separate. Direct pipeline queries can use a TTL cache keyed by both the question and conversation history. Web chat bypasses that cache.
@@ -52,7 +52,7 @@ python -c 'from RAG.pipeline import RAGPipeline; RAGPipeline(use_reranker=False)
 python main.py
 ```
 
-Run the indexing command above once for older indexes that lack `index_config.json`. When you supply source files, `ingest()` automatically rebuilds if the embedding model, chunking strategy, chunk sizes, or overlap changed. Use `force=True` when the documents themselves change. The API and evaluator load an existing index without source files, so they require matching settings. For a custom embedding model, pass the same model name to `python -m RAG.eval --embedding-model MODEL`.
+Run the indexing command above once for older indexes that lack `index_config.json`. When you supply source files, `ingest()` automatically rebuilds if the embedding model, chunk sizes, or overlap changed. Use `force=True` when the documents themselves change. The API and evaluator load an existing index without source files, so they require matching settings. For a custom embedding model, pass the same model name to `python -m RAG.eval --embedding-model MODEL`.
 
 Open [the local app](http://127.0.0.1:7860) and ask **“What are the four functions of the AI Risk Management Framework?”** The first run may download model weights. The API docs are at [`/docs`](http://127.0.0.1:7860/docs).
 
@@ -72,7 +72,7 @@ The active question also drives the cache test. The full evaluation still runs i
 
 After indexing the sample PDF, open the **Evaluation** tab or save a local report with `python -m RAG.eval > eval.json`. Compare `retrieval.summary` with the [results above](#retrieval-results) and inspect `retrieval.cases` for the expected and retrieved pages.
 
-Run `python -m RAG.eval --top-k 15` to change the candidate limit without rebuilding the index. Use `--passages-per-page 1` to compare with a single passage per page. The evaluator accepts `--chunk-strategy hierarchical` (default) or `--chunk-strategy requirements` for NIST requirement tables, and `--leaf-size 256` (default) or `--leaf-size 512`. Match these options to the index selected with `--index-dir`.
+Run `python -m RAG.eval --top-k 15` to change the candidate limit without rebuilding the index. Use `--passages-per-page 1` to compare with a single passage per page. Use `--leaf-size 256` (default) or `--leaf-size 512` to match the hierarchical index selected with `--index-dir`.
 
 Run the regression tests with `python -m unittest discover -s tests`.
 
@@ -90,7 +90,6 @@ The default evaluation uses local retrieval and a stubbed completion, so its lat
 | --- | --- |
 | [`main.py`](main.py) | Starts the web app or runs the saved CLI question |
 | [`RAG/pipeline.py`](RAG/pipeline.py) | Ingestion, retrieval, reranking, and answer generation |
-| [`RAG/chunking.py`](RAG/chunking.py) | Optional splitting of NIST tables into individual requirements |
 | [`RAG/prompts.py`](RAG/prompts.py) | Chat templates, CLI question, evaluation inputs, and judge prompts |
 | [`RAG/eval.py`](RAG/eval.py) | Evaluation cases, scoring, and JSON reports |
 | [`server/`](server/) | FastAPI endpoints and Gradio UI |

@@ -399,7 +399,6 @@ def main():
     from . import pipeline
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--chunk-strategy", choices=("hierarchical", "requirements"), default="hierarchical")
     parser.add_argument(
         "--top-k", type=int, default=pipeline.DEFAULT_TOP_K,
         help=f"Candidate page limit before reranking (minimum 5, default %(default)s, "
@@ -439,7 +438,6 @@ def main():
             "embedding_model": args.embedding_model or pipeline.DEFAULT_EMBEDDING,
             "reranker_model": args.reranker_model,
             "passages_per_page": args.passages_per_page,
-            "chunk_strategy": args.chunk_strategy,
             "chunk_sizes": (1024, 512, 256) if args.leaf_size == 256 else (1024, 512),
             "top_k": args.top_k,
             "top_n_rerank": 3,
@@ -481,7 +479,6 @@ def main():
             "index": str(index_dir.resolve()),
             "source": PDF,
             "passages_per_page": args.passages_per_page,
-            "chunk_strategy": args.chunk_strategy,
             "leaf_size": args.leaf_size,
             "top_k": args.top_k,
             "reranker_enabled": not args.skip_reranker,

@@ -70,20 +70,18 @@ if __package__:
     from . import prompts
     # Describe how the pipeline asks a client for an answer.
     from .completion import CompletionClient
-    from .chunking import requirement_nodes
 else:
     # Provide the question and instructions used to build the request.
     import prompts
     # Describe how the pipeline asks a client for an answer.
     from completion import CompletionClient
-    from chunking import requirement_nodes
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INDEX_DIR = PROJECT_ROOT / "rag_index"
 DEFAULT_EMBEDDING = "BAAI/bge-small-en-v1.5"
 TOP_K_OPTIONS = [5, 10, 15, 20]
 
-# Six NIST questions, up to two passages per page, local answer stub.
+# Earlier 70/30 benchmark on six NIST questions with two passages per page.
 # top_k | MRR@3  | nDCG@3 | Median query time
 #     5 | 66.67% | 60.22% | 134 ms
 #    10 | 83.33% | 83.63% | 242 ms  <-- Best balance of ranking and speed
@@ -153,7 +151,6 @@ class RAGPipeline:
         llm_model: str = "openai/gpt-oss-120b",
         chunk_sizes: tuple[int, ...] = (1024, 512, 256),
         chunk_overlap: int = 75,
-        chunk_strategy: str = "hierarchical",
         passages_per_page: int = 2,
     ):
         """Set up the models, search limits, conversation memory and temporary answer cache."""
@@ -168,9 +165,6 @@ class RAGPipeline:
         self.use_reranker = use_reranker
         self.show_reranker_comparison = show_reranker_comparison
 
-        if chunk_strategy not in {"hierarchical", "requirements"}:
-            raise ValueError("Unknown chunk strategy")
-        self.chunk_strategy = chunk_strategy
         self.chunk_sizes = tuple(chunk_sizes)
         self.chunk_overlap = chunk_overlap
         self._embedding_model_name = embedding_model
@@ -195,14 +189,14 @@ class RAGPipeline:
         self.client: CompletionClient = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 
     def _build_hybrid_retriever(self) -> Optional[QueryFusionRetriever]:
-        """Give meaning-based matches 70% of the score and keyword matches 30%."""
+        """Give meaning-based matches 80% of the score and keyword matches 20%."""
         if self.vector_index is None or self.bm25_retriever is None:
             return None
         vector_retriever = self.vector_index.as_retriever(similarity_top_k=self.top_k)
         return _PageFusionRetriever(
             retrievers=[vector_retriever, self.bm25_retriever],
             llm=MockLLM(),
-            retriever_weights=[0.7, 0.3],
+            retriever_weights=[0.8, 0.2],
             page_limit=self.top_k,
             per_page=self.passages_per_page,
             num_queries=1,
@@ -230,7 +224,6 @@ class RAGPipeline:
         config_file = index_path / "index_config.json"
         config = {
             "embedding_model": self._embedding_model_name,
-            "chunk_strategy": self.chunk_strategy,
             "chunk_sizes": list(self.chunk_sizes),
             "chunk_overlap": self.chunk_overlap,
         }
@@ -241,8 +234,9 @@ class RAGPipeline:
             except (FileNotFoundError, ValueError):
                 pass  # Legacy or incomplete index. Rebuild from the original files.
 
-        if isinstance(saved_config, dict):
-            saved_config.setdefault("chunk_strategy", "hierarchical")
+        # Older indexes may explicitly label the standard hierarchical format.
+        if isinstance(saved_config, dict) and saved_config.get("chunk_strategy") == "hierarchical":
+            del saved_config["chunk_strategy"]
         if saved_config == config:
             console.print("[yellow]Loading existing index from disk...[/]")
             storage_context = StorageContext.from_defaults(persist_dir=str(index_path))
@@ -281,10 +275,7 @@ class RAGPipeline:
             chunk_sizes=list(self.chunk_sizes),
             chunk_overlap=self.chunk_overlap,
         )
-        if self.chunk_strategy == "requirements":
-            self.nodes = requirement_nodes(docs, node_parser, self.chunk_sizes[-1], self.chunk_overlap)
-        else:
-            self.nodes = get_leaf_nodes(node_parser.get_nodes_from_documents(docs))
+        self.nodes = get_leaf_nodes(node_parser.get_nodes_from_documents(docs))
         console.print(f"[cyan]Total recursive leaf chunks: {len(self.nodes)}[/]")
 
         # 3. Build vector, BM25, and hybrid retrievers
@@ -383,7 +374,7 @@ class RAGPipeline:
             console.print(f"[dim]Response time: {elapsed:.2f}s[/]")
             return cached_answer
 
-        # 2. Hybrid retrieval (70% semantic and 30% BM25 weights)
+        # 2. Hybrid retrieval (80% semantic and 20% BM25 weights)
         retrieved_nodes: List[NodeWithScore] = self.hybrid_retriever.retrieve(cleaned_question)
 
         # 3. Optional cross-encoder reranking
