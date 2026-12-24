@@ -2,10 +2,24 @@
 
 Ask questions about a PDF, check the cited pages, and compare retrieval results with and without reranking. ContextLens combines BM25 keyword search with semantic search, then uses Groq to answer from the retrieved passages. The evaluation dashboard shows which pages each method found and whether the answer is supported by the evidence.
 
+## Retrieval results
+
+On six questions about the NIST AI Risk Management Framework 1.0, hybrid retrieval found an expected page in the first five results for **4 of 6 questions (66.7%)**, up from 3 of 6 in the previous run. **Top-1 accuracy was 50%** (3 of 6). These scores measure page retrieval. The run used a stub for answer generation.
+
+| Method | k | Hit@k | Top-1 accuracy | Recall@k | MRR@k | nDCG@k |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hybrid | 5 | 0.667 | 0.500 | 0.583 | 0.556 | 0.551 |
+| Hybrid | 3 | 0.667 | 0.500 | 0.583 | 0.556 | 0.551 |
+| Hybrid + cross-encoder | 3 | 0.667 | 0.500 | 0.583 | 0.583 | 0.541 |
+
+All six queries returned five distinct pages before reranking and three afterward. Reranking moved page 20 from third to first on one paraphrase and page 24 from first to second on GOVERN 5.1. Overall top-1 accuracy stayed the same.
+
+This local [evaluation](RAG/eval.py) used `sentence-transformers/all-MiniLM-L6-v2` embeddings and `cross-encoder/ms-marco-MiniLM-L-6-v2` reranking. The default BGE embedding model was not evaluated. With only six questions, a single additional hit changes the hit rate by 16.7 percentage points.
+
 ## How it works
 
 1. **Ingest.** LlamaIndex reads PDFs, splits pages into hierarchical chunks, and saves an embedded vector index and the chunks for reuse.
-2. **Retrieve.** Relative-score fusion combines vector and BM25 rankings. An optional cross-encoder reranks the top results.
+2. **Retrieve.** Relative-score fusion weights vector and BM25 rankings equally. For each known source and page, only the highest-ranked chunk counts toward the result limit. An optional cross-encoder reranks those results.
 3. **Answer.** Groq receives the selected chunks, page labels, and recent conversation. The system prompt asks for evidence-based answers and explicit abstention when the retrieved context is insufficient.
 
 The local app uses **FastAPI** for the API and **Gradio** for Chat and Evaluation. Web chats keep their histories separate. Direct pipeline queries can use a TTL cache keyed by both the question and conversation history. Web chat bypasses that cache.
@@ -31,6 +45,8 @@ python -c 'from RAG.pipeline import RAGPipeline; RAGPipeline(use_reranker=False)
 python main.py
 ```
 
+Run the indexing command above once for older indexes that lack `index_config.json`. When you supply source files, `ingest()` automatically rebuilds if the embedding model, chunk sizes, or overlap changed. Use `force=True` when the documents themselves change. The API and evaluator load an existing index without source files, so they require matching settings. For a custom embedding model, pass the same model name to `python -m RAG.eval --embedding-model MODEL`.
+
 Open [the local app](http://127.0.0.1:7860) and ask **“What are the four functions of the AI Risk Management Framework?”** The first run may download model weights. The API docs are at [`/docs`](http://127.0.0.1:7860/docs).
 
 ## Try an evaluation question
@@ -47,7 +63,9 @@ The active question also drives the cache test. The full evaluation still runs i
 
 ## Evaluation
 
-Open the **Evaluation** tab or run `python -m RAG.eval` for a JSON report.
+After indexing the sample PDF, open the **Evaluation** tab or save a local report with `python -m RAG.eval > eval.json`. Compare `retrieval.summary` with the [results above](#retrieval-results) and inspect `retrieval.cases` for the expected and retrieved pages.
+
+In the same run, cache misses took 26.19 ms at p50 and 28.22 ms at p95. Cache hits took 0.30 ms at p50 and 0.95 ms at p95. These machine-specific timings cover 10 trials per condition with a local completion stub. Cache isolation and literal-brace checks passed. Live answer quality was unmeasured.
 
 | Layer | Measurements |
 | --- | --- |

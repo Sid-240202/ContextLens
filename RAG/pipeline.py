@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import pickle
 import time
@@ -42,9 +43,34 @@ else:
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INDEX_DIR = PROJECT_ROOT / "rag_index"
+DEFAULT_EMBEDDING = "BAAI/bge-small-en-v1.5"
 
 load_dotenv(PROJECT_ROOT / ".env")
 console = Console()
+
+
+def _source_page(item: NodeWithScore) -> tuple[Any, Any]:
+    metadata = item.node.metadata
+    source = metadata.get("file_name") or metadata.get("source") or metadata.get("file_path")
+    page = metadata.get("page_label")
+    return source, metadata.get("page") if page is None else page
+
+
+class _PageFusionRetriever(QueryFusionRetriever):
+    def _relative_score_fusion(self, results, dist_based=False) -> List[NodeWithScore]:
+        # LlamaIndex applies top_k after fusion. Keep the best chunk per page first.
+        ranked = super()._relative_score_fusion(results, dist_based=dist_based)
+        seen = set()
+        unique = []
+        for item in ranked:
+            source, page = _source_page(item)
+            if source and page is not None and str(page).strip():
+                key = (str(source), str(page).strip())
+                if key in seen:
+                    continue
+                seen.add(key)
+            unique.append(item)
+        return unique
 
 
 class RAGPipeline:
@@ -54,12 +80,14 @@ class RAGPipeline:
         use_reranker: bool = True,
         show_reranker_comparison: bool = True,
         cache_ttl: int = 3600,
-        embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2",
-        reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2",
-        top_k: int = 5,
-        top_n_rerank: int = 3,
+        embedding_model: str = DEFAULT_EMBEDDING,
+        reranker_model: str = "BAAI/bge-reranker-base",
+        top_k: int = 20,
+        top_n_rerank: int = 5,
         max_tokens: int = 1024,
         llm_model: str = "openai/gpt-oss-120b",
+        chunk_sizes: tuple[int, ...] = (1024, 512, 256),
+        chunk_overlap: int = 75,
     ):
         self.system_prompt = prompts.system_prompt if system_prompt is None else system_prompt
         self.llm_model = llm_model
@@ -69,6 +97,10 @@ class RAGPipeline:
         self.use_reranker = use_reranker
         self.show_reranker_comparison = show_reranker_comparison
 
+        self.chunk_sizes = tuple(chunk_sizes)
+        self.chunk_overlap = chunk_overlap
+        self._embedding_model_name = embedding_model
+        self._reranker_model_name = reranker_model
         self.embedding_model = HuggingFaceEmbedding(model_name=embedding_model)
         self.nodes: List[Any] = []
         self.vector_index: Optional[VectorStoreIndex] = None
@@ -92,10 +124,10 @@ class RAGPipeline:
         if self.vector_index is None or self.bm25_retriever is None:
             return None
         vector_retriever = self.vector_index.as_retriever(similarity_top_k=self.top_k)
-        return QueryFusionRetriever(
+        return _PageFusionRetriever(
             retrievers=[vector_retriever, self.bm25_retriever],
-            llm = MockLLM(),
-            retriever_weights=[0.7, 0.3],
+            llm=MockLLM(),
+            retriever_weights=[0.5, 0.5],
             similarity_top_k=self.top_k,
             num_queries=1,
             mode=FUSION_MODES.RELATIVE_SCORE,
@@ -116,9 +148,20 @@ class RAGPipeline:
         vector_meta_file = index_path / "docstore.json"
         nodes_file = index_path / "nodes.pkl"
 
+        config_file = index_path / "index_config.json"
+        config = {
+            "embedding_model": self._embedding_model_name,
+            "chunk_sizes": list(self.chunk_sizes),
+            "chunk_overlap": self.chunk_overlap,
+        }
+        saved_config = None
+        if not force and vector_meta_file.is_file() and nodes_file.is_file():
+            try:
+                saved_config = json.loads(config_file.read_text(encoding="utf-8"))
+            except (FileNotFoundError, ValueError):
+                pass  # Legacy or incomplete index. Rebuild from the original files.
 
-        # 1. Fast path: load existing index from disk when not forced
-        if not force and vector_meta_file.exists() and nodes_file.exists():
+        if saved_config == config:
             console.print("[yellow]Loading existing index from disk...[/]")
             storage_context = StorageContext.from_defaults(persist_dir=str(index_path))
             loaded = load_index_from_storage(
@@ -135,10 +178,17 @@ class RAGPipeline:
                 similarity_top_k=self.top_k,
             )
             self.hybrid_retriever = self._build_hybrid_retriever()
+            self.cache.clear()
             console.print(
                 f"[green]Loaded {len(self.nodes)} recursive chunks from {index_path} (hybrid ready).[/]"
             )
             return
+
+        if not paths:
+            raise ValueError(
+                f"Cannot reuse index at {index_path}. Rebuild with the original files "
+                "using ingest(paths, force=True, index_dir=...) and matching embedding and chunk settings."
+            )
 
         # 2. Fresh ingestion + recursive chunking
         console.print(f"[cyan]Ingesting {len(paths)} file(s) with recursive chunking...[/]")
@@ -146,8 +196,8 @@ class RAGPipeline:
         docs = SimpleDirectoryReader(input_files=input_files, recursive=True).load_data()
 
         node_parser = HierarchicalNodeParser.from_defaults(
-            chunk_sizes=[1024, 256, 128],
-            chunk_overlap=0,
+            chunk_sizes=list(self.chunk_sizes),
+            chunk_overlap=self.chunk_overlap,
         )
         all_nodes = node_parser.get_nodes_from_documents(docs)
         self.nodes = get_leaf_nodes(all_nodes)
@@ -165,11 +215,15 @@ class RAGPipeline:
         )
         self.hybrid_retriever = self._build_hybrid_retriever()
 
-        # 4. Save index and nodes to disk
+        self.cache.clear()
+
+        # Write the configuration last so interrupted writes cannot look reusable.
         index_path.mkdir(parents=True, exist_ok=True)
+        config_file.unlink(missing_ok=True)
         self.vector_index.storage_context.persist(persist_dir=str(index_path))
         with open(nodes_file, "wb") as f:
             pickle.dump(self.nodes, f)
+        config_file.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
         console.print(
             f"[green]Indexed {len(self.nodes)} chunks and saved to {index_path} (hybrid ready).[/]"
@@ -224,6 +278,7 @@ class RAGPipeline:
         history = self._get_prompt_history()
         cache_key = (
             cleaned_question.lower(),
+            self._reranker_model_name if self.use_reranker else None,
             tuple((message["role"], message["content"]) for message in history),
         )
 
@@ -238,7 +293,7 @@ class RAGPipeline:
             console.print(f"[dim]Response time: {elapsed:.2f}s[/]")
             return cached_answer
 
-        # 2. Hybrid retrieval (70% semantic / 30% BM25 via QueryFusionRetriever)
+        # 2. Hybrid retrieval (equal semantic and BM25 weights, one chunk per known page)
         retrieved_nodes: List[NodeWithScore] = self.hybrid_retriever.retrieve(cleaned_question)
 
         # 3. Optional cross-encoder reranking
@@ -258,11 +313,10 @@ class RAGPipeline:
         for idx, item in enumerate(final_nodes, start=1):
             text = item.node.get_content()
             chunk_text = text.strip()
-            metadata = item.node.metadata
-            source = metadata.get("file_name") or metadata.get("source") or "N/A"
-            page = metadata.get("page_label")
+            source, page = _source_page(item)
+            source = source or "N/A"
             if page is None:
-                page = metadata.get("page", "-")
+                page = "-"
             if chunk_text:
                 context_parts.append(
                     f"[Chunk {idx}] [Source: {source}, Page: {page}]\n{chunk_text}"
@@ -311,13 +365,14 @@ class RAGPipeline:
         return answer
 
     def enable_reranker(self, model: Optional[str] = None) -> None:
-        if model is None and self.reranker is None:
-            model = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-        if model is not None and (self.reranker is None or self.reranker.model != model):
+        if model is None:
+            model = self._reranker_model_name
+        if self.reranker is None or self._reranker_model_name != model:
             self.reranker = SentenceTransformerRerank(
                 model=model,
                 top_n=self.top_n_rerank,
             )
+            self._reranker_model_name = model
         self.use_reranker = True
         console.print("[green]Reranker ENABLED[/]")
 
@@ -332,6 +387,7 @@ class RAGPipeline:
 
         previous_setting = self.use_reranker
         previous_reranker = self.reranker
+        previous_model = self._reranker_model_name
         try:
             console.rule("[bold]Without Reranker[/]")
             self.disable_reranker()
@@ -351,6 +407,7 @@ class RAGPipeline:
         finally:
             self.use_reranker = previous_setting
             self.reranker = previous_reranker
+            self._reranker_model_name = previous_model
 
 
 

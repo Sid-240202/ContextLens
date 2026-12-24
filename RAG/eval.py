@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 
 
 PDF = "AI_Risk_Management.pdf"
-DEFAULT_EMBEDDING = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
@@ -347,7 +346,7 @@ def evaluate_generation(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index-dir", type=Path)
-    parser.add_argument("--embedding-model", default=DEFAULT_EMBEDDING)
+    parser.add_argument("--embedding-model", default=None)
     parser.add_argument("--reranker-model", default=DEFAULT_RERANKER)
     parser.add_argument("--skip-reranker", action="store_true", help="Run only the hybrid retrieval arm")
     parser.add_argument("--live", action="store_true", help="Send questions, retrieved excerpts and judge requests to Groq")
@@ -374,7 +373,7 @@ def main():
     ):
         settings = {
             "use_reranker": not args.skip_reranker,
-            "embedding_model": args.embedding_model,
+            "embedding_model": args.embedding_model or pipeline.DEFAULT_EMBEDDING,
             "reranker_model": args.reranker_model,
             "top_k": 5,
             "top_n_rerank": 3,
