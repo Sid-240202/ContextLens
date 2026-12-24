@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1210" width="1600" height="1210" role="img" aria-labelledby="title desc">
+<title id="title">ContextLens system architecture</title>
+<desc id="desc">PDF indexing feeds hybrid retrieval. Questions pass through search and optional reranking to Groq for cited answers. The evaluation branch measures retrieval and optionally checks live answers.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#60768c"/></marker></defs>
+<rect x="0" y="0" width="1600" height="1210" fill="#f2f6fa" rx="0" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1600" height="107" fill="#112d49" rx="0" stroke="none" stroke-width="1.5"/>
+<rect x="51" y="29" width="40" height="7" fill="#70dad2" rx="3" stroke="none" stroke-width="1.5"/>
+<rect x="59" y="41" width="40" height="7" fill="#98bafc" rx="3" stroke="none" stroke-width="1.5"/>
+<rect x="67" y="53" width="40" height="7" fill="#ffffff" rx="3" stroke="none" stroke-width="1.5"/>
+<text x="130" y="68" font-family="Arial, sans-serif" font-weight="700" font-size="42" fill="white">ContextLens</text>
+<text x="418" y="66" font-family="Arial, sans-serif" font-weight="400" font-size="30" fill="#d7e7fa">System architecture</text>
+<text x="1198" y="61" font-family="Arial, sans-serif" font-weight="700" font-size="19" fill="#95e4dc">PDF SEARCH   /   CITED ANSWERS</text>
+<text x="50" y="154" font-family="Arial, sans-serif" font-weight="700" font-size="19" fill="#235cad">DOCUMENT INDEXING</text>
+<text x="570" y="154" font-family="Arial, sans-serif" font-weight="700" font-size="19" fill="#a84a10">QUESTION &amp; RETRIEVAL</text>
+<text x="1100" y="154" font-family="Arial, sans-serif" font-weight="700" font-size="19" fill="#127451">ANSWER GENERATION</text>
+<rect x="50" y="181" width="433" height="94" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="51" y="196" width="5" height="64" fill="#235cad" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="73" y="214" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#235cad">PDF documents</text>
+<text x="73" y="243" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">LlamaIndex reads text and page labels.</text>
+<rect x="50" y="313" width="433" height="116" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="51" y="328" width="5" height="86" fill="#235cad" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="73" y="346" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#235cad">Hierarchical chunking</text>
+<text x="73" y="375" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Split into 1,024, 512 and 256 tokens.</text>
+<text x="73" y="400" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Adjacent chunks overlap by 75 tokens.</text>
+<rect x="50" y="467" width="433" height="116" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="51" y="482" width="5" height="86" fill="#235cad" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="73" y="500" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#235cad">BGE embeddings</text>
+<text x="73" y="529" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Encode the smallest passages with</text>
+<text x="73" y="554" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">BAAI/bge-small-en-v1.5.</text>
+<rect x="50" y="621" width="433" height="113" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="51" y="636" width="5" height="83" fill="#6c45ab" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="73" y="654" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#6c45ab">Saved index  /  rag_index</text>
+<text x="73" y="683" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Store vectors, original passages,</text>
+<text x="73" y="708" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">page labels and index settings.</text>
+<rect x="50" y="772" width="433" height="105" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="51" y="787" width="5" height="75" fill="#6c45ab" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="73" y="805" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#6c45ab">BM25 keyword index</text>
+<text x="73" y="834" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Rebuild from passages on load.</text>
+<path d="M266 275v36" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M266 429v36" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M266 583v36" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M266 734v36" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="570" y="181" width="450" height="118" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="571" y="196" width="5" height="88" fill="#112d49" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="593" y="214" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#112d49">User question</text>
+<text x="593" y="243" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Web chat via Gradio and FastAPI</text>
+<text x="593" y="268" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">or a direct Python / CLI request.</text>
+<rect x="570" y="345" width="450" height="119" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="571" y="360" width="5" height="89" fill="#112d49" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="593" y="378" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#112d49">Answer cache</text>
+<text x="593" y="407" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Web chat bypasses the cache.</text>
+<text x="593" y="432" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">CLI checks question and chat history.</text>
+<path d="M795 299V343" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M795 464V522" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<text x="808" y="499" font-family="Arial, sans-serif" font-weight="700" font-size="17" fill="#405771">Miss or bypass</text>
+<rect x="570" y="524" width="450" height="123" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="571" y="539" width="5" height="93" fill="#a84a10" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="593" y="557" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#a84a10">Hybrid search</text>
+<text x="593" y="586" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Semantic similarity  80%   +   BM25  20%</text>
+<text x="593" y="611" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Combine normalized relevance scores.</text>
+<path d="M483 668H514V558H568" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M483 827H540V617H568" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="570" y="685" width="450" height="85" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="571" y="700" width="5" height="55" fill="#a84a10" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="593" y="718" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#a84a10">Up to 10 candidate pages</text>
+<text x="593" y="747" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Keep up to two passages per page.</text>
+<path d="M795 647V683" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="570" y="808" width="450" height="100" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="571" y="823" width="5" height="70" fill="#a84a10" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="593" y="841" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#a84a10">Optional BGE reranker</text>
+<text x="593" y="870" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Best passage from each of the top 3 pages</text>
+<path d="M795 770V806" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="1100" y="181" width="450" height="118" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="1101" y="196" width="5" height="88" fill="#127451" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="1123" y="214" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#127451">Conversation memory</text>
+<text x="1123" y="243" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Use recent messages for context.</text>
+<text x="1123" y="268" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Web requests supply their own history.</text>
+<rect x="1100" y="345" width="450" height="119" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="1101" y="360" width="5" height="89" fill="#127451" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="1123" y="378" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#127451">Build the prompt</text>
+<text x="1123" y="407" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Combine instructions, question, history</text>
+<text x="1123" y="432" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">and passages with page references.</text>
+<path d="M1325 299V343" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M1020 855H1061V428H1098" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="1100" y="524" width="450" height="123" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="1101" y="539" width="5" height="93" fill="#127451" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="1123" y="557" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#127451">Groq chat completion</text>
+<text x="1123" y="586" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">openai/gpt-oss-120b</text>
+<text x="1123" y="611" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Generate an answer from the evidence.</text>
+<path d="M1325 464V522" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="1100" y="685" width="450" height="111" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="1101" y="700" width="5" height="81" fill="#127451" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="1123" y="718" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#127451">Answer with citations</text>
+<text x="1123" y="747" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Record the exchange and cache the</text>
+<text x="1123" y="772" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">answer when caching is enabled.</text>
+<path d="M1325 647V683" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="1100" y="837" width="450" height="71" fill="#112d49" rx="14" stroke="none" stroke-width="1.5"/>
+<text x="1126" y="882" font-family="Arial, sans-serif" font-weight="700" font-size="24" fill="white">Return answer to the user</text>
+<path d="M1325 796V835" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M1020 380H1050V168H1574V873H1552" stroke="#60768c" stroke-width="2.5" fill="none" stroke-dasharray="7 6" marker-end="url(#arrow)" stroke-linejoin="round"/>
+<text x="1058" y="330" font-family="Arial, sans-serif" font-weight="700" font-size="16" fill="#112d49">Hit</text>
+<rect x="38" y="957" width="1524" height="220" fill="#ddf1f0" rx="18" stroke="none" stroke-width="1.5"/>
+<text x="60" y="994" font-family="Arial, sans-serif" font-weight="700" font-size="19" fill="#076d73">EVALUATION</text>
+<text x="215" y="994" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Gradio evaluation tab or python -m RAG.eval</text>
+<path d="M640 908V955" stroke="#60768c" stroke-width="2.5" fill="none" stroke-dasharray="7 6" marker-end="url(#arrow)" stroke-linejoin="round"/>
+<text x="654" y="938" font-family="Arial, sans-serif" font-weight="700" font-size="16" fill="#076d73">Ranked pages</text>
+<rect x="60" y="1015" width="370" height="140" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="61" y="1030" width="5" height="110" fill="#076d73" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="83" y="1048" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#076d73">Local evaluation</text>
+<text x="83" y="1077" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Compare hybrid and reranked</text>
+<text x="83" y="1102" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">pages with a local answer stub.</text>
+<text x="83" y="1127" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Check cache behavior and timing.</text>
+<rect x="451" y="1015" width="380" height="140" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
+<rect x="452" y="1030" width="5" height="110" fill="#076d73" rx="2" stroke="none" stroke-width="1.5"/>
+<text x="474" y="1048" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#076d73">Optional live evaluation</text>
+<text x="474" y="1077" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Groq and Ragas check evidence,</text>
+<text x="474" y="1102" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">citation accuracy, abstention</text>
+<text x="474" y="1127" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">and follow-up consistency.</text>
+<rect x="855" y="980" width="680" height="175" fill="#09555e" rx="14" stroke="none" stroke-width="1.5"/>
+<text x="878" y="1016" font-family="Arial, sans-serif" font-weight="700" font-size="22" fill="white">Page retrieval   /   6 NIST questions</text>
+<text x="878" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">83.33%</text>
+<text x="878" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">MRR@3</text>
+<text x="1009" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">83.63%</text>
+<text x="1009" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">nDCG@3</text>
+<text x="1140" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">100%</text>
+<text x="1140" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">Hit@3</text>
+<text x="1271" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">91.67%</text>
+<text x="1271" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">Recall@3</text>
+<text x="1402" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">66.67%</text>
+<text x="1402" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">Top-1</text>
+</svg>
