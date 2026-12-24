@@ -36,7 +36,7 @@ def run_cli(document_path: Path | None, parser: argparse.ArgumentParser) -> None
     else:
         from RAG.pipeline import RAGPipeline
 
-    pipeline = RAGPipeline(use_reranker=False)
+    pipeline = RAGPipeline()
     if document_path is None:
         pipeline.ingest([document])
         pipeline.query()

@@ -1,79 +1,144 @@
+# Let type hints refer to classes before Python loads them.
 from __future__ import annotations
 
+# Read saved index settings and write them back as readable text.
 import json
+# Read the Groq API key from the environment.
 import os
+# Save and restore document passages as Python objects.
 import pickle
+# Measure how long a question takes to answer.
 import time
+# Build and check file and folder paths.
 from pathlib import Path
+# Any accepts any value. Dict and List describe collections. Optional allows a missing value.
+# cast tells type checkers what kind of index was loaded.
 from typing import Any, Dict, List, Optional, cast
 
+# Reuse recent answers until they expire or the cache fills up.
 from cachetools import TTLCache
+# Send the question and supporting passages to Groq for an answer.
 from groq import Groq
+# SimpleDirectoryReader reads the files. StorageContext manages saved index data.
+# VectorStoreIndex makes passages searchable by meaning. load_index_from_storage reopens a
+# saved index.
 from llama_index.core import (
     SimpleDirectoryReader,
     StorageContext,
     VectorStoreIndex,
     load_index_from_storage,
 )
+# ChatMessage holds one chat turn. MockLLM stands in for a model because search uses just the
+# original question.
 from llama_index.core.llms import ChatMessage, MockLLM
+# Keep recent conversation within a size limit.
 from llama_index.core.memory import ChatMemoryBuffer
+# HierarchicalNodeParser splits documents into progressively smaller sections. get_leaf_nodes
+# selects the passages at the finest level.
 from llama_index.core.node_parser import (
     HierarchicalNodeParser,
     get_leaf_nodes,
 )
+# Combine results from multiple searches into one ranking.
 from llama_index.core.retrievers import QueryFusionRetriever
+# Choose how to combine scores from different searches.
 from llama_index.core.retrievers.fusion_retriever import FUSION_MODES
+# NodeWithScore pairs a passage with its score. QueryBundle carries the question to the
+# reranker.
 from llama_index.core.schema import NodeWithScore, QueryBundle
+# Store chat messages in memory for the current session.
 from llama_index.core.storage.chat_store import SimpleChatStore
+# Turn text into numbers so we can compare the meanings of questions and passages.
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+# Read each candidate passage alongside the question to refine its rank.
 from llama_index.postprocessor.sbert_rerank import SentenceTransformerRerank
+# Find passages that contain important words from the question.
 from llama_index.retrievers.bm25 import BM25Retriever
+# Print formatted output in the terminal.
 from rich.console import Console
+# Display headings, lists and emphasis in answers.
 from rich.markdown import Markdown
+# Draw a box around an answer.
 from rich.panel import Panel
+# Arrange sources and relevance scores in columns.
 from rich.table import Table
+# Load local settings such as the API key from the .env file.
 from dotenv import load_dotenv
 
 if __package__:
+    # Provide the question and instructions used to build the request.
     from . import prompts
+    # Describe how the pipeline asks a client for an answer.
     from .completion import CompletionClient
+    from .chunking import requirement_nodes
 else:
+    # Provide the question and instructions used to build the request.
     import prompts
+    # Describe how the pipeline asks a client for an answer.
     from completion import CompletionClient
+    from chunking import requirement_nodes
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INDEX_DIR = PROJECT_ROOT / "rag_index"
 DEFAULT_EMBEDDING = "BAAI/bge-small-en-v1.5"
+TOP_K_OPTIONS = [5, 10, 15, 20]
+
+# Six NIST questions, up to two passages per page, local answer stub.
+# top_k | MRR@3  | nDCG@3 | Median query time
+#     5 | 66.67% | 60.22% | 134 ms
+#    10 | 83.33% | 83.63% | 242 ms  <-- Best balance of ranking and speed
+#    15 | 83.33% | 83.63% | 375 ms
+#    20 | 75.00% | 77.48% | 527 ms
+# 10 tied 15 for the highest ranking scores and answered faster.
+DEFAULT_TOP_K = 10
 
 load_dotenv(PROJECT_ROOT / ".env")
 console = Console()
 
 
 def _source_page(item: NodeWithScore) -> tuple[Any, Any]:
+    """Find the document and page for a passage, allowing for different file formats."""
     metadata = item.node.metadata
     source = metadata.get("file_name") or metadata.get("source") or metadata.get("file_path")
     page = metadata.get("page_label")
     return source, metadata.get("page") if page is None else page
 
 
+def _select_passages(ranked, page_limit, per_page=1):
+    """Keep the highest scores per page without letting extra passages displace pages."""
+    counts = {}
+    selected = []
+    for item in ranked:
+        source, page = _source_page(item)
+        if source and page is not None and str(page).strip():
+            key = (str(source), str(page).strip())
+        else:
+            key = (item.node_id,)
+        if key not in counts and len(counts) >= page_limit:
+            continue
+        if counts.get(key, 0) < per_page:
+            selected.append(item)
+            counts[key] = counts.get(key, 0) + 1
+    return selected
+
+
 class _PageFusionRetriever(QueryFusionRetriever):
+    """Reserve a place for each candidate page before adding alternate passages."""
+
+    def __init__(self, *, page_limit, per_page, **kwargs):
+        """Allow enough room for all passages when LlamaIndex trims the fused list."""
+        super().__init__(similarity_top_k=page_limit * per_page, **kwargs)
+        self.page_limit = page_limit
+        self.per_page = per_page
+
     def _relative_score_fusion(self, results, dist_based=False) -> List[NodeWithScore]:
-        # LlamaIndex applies top_k after fusion. Keep the best chunk per page first.
+        """Choose passages in descending order of combined search score."""
         ranked = super()._relative_score_fusion(results, dist_based=dist_based)
-        seen = set()
-        unique = []
-        for item in ranked:
-            source, page = _source_page(item)
-            if source and page is not None and str(page).strip():
-                key = (str(source), str(page).strip())
-                if key in seen:
-                    continue
-                seen.add(key)
-            unique.append(item)
-        return unique
+        return _select_passages(ranked, self.page_limit, self.per_page)
 
 
 class RAGPipeline:
+    """Prepare documents for search and answer questions using the passages found."""
     def __init__(
         self,
         system_prompt: Optional[str] = None,
@@ -82,21 +147,30 @@ class RAGPipeline:
         cache_ttl: int = 3600,
         embedding_model: str = DEFAULT_EMBEDDING,
         reranker_model: str = "BAAI/bge-reranker-base",
-        top_k: int = 20,
-        top_n_rerank: int = 5,
+        top_k: int = DEFAULT_TOP_K,
+        top_n_rerank: int = 3,
         max_tokens: int = 1024,
         llm_model: str = "openai/gpt-oss-120b",
         chunk_sizes: tuple[int, ...] = (1024, 512, 256),
         chunk_overlap: int = 75,
+        chunk_strategy: str = "hierarchical",
+        passages_per_page: int = 2,
     ):
+        """Set up the models, search limits, conversation memory and temporary answer cache."""
         self.system_prompt = prompts.system_prompt if system_prompt is None else system_prompt
         self.llm_model = llm_model
+        if passages_per_page not in (1, 2):
+            raise ValueError("passages_per_page must be 1 or 2")
+        self.passages_per_page = passages_per_page
         self.top_k = top_k
         self.top_n_rerank = top_n_rerank
         self.max_tokens = max_tokens
         self.use_reranker = use_reranker
         self.show_reranker_comparison = show_reranker_comparison
 
+        if chunk_strategy not in {"hierarchical", "requirements"}:
+            raise ValueError("Unknown chunk strategy")
+        self.chunk_strategy = chunk_strategy
         self.chunk_sizes = tuple(chunk_sizes)
         self.chunk_overlap = chunk_overlap
         self._embedding_model_name = embedding_model
@@ -121,14 +195,16 @@ class RAGPipeline:
         self.client: CompletionClient = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 
     def _build_hybrid_retriever(self) -> Optional[QueryFusionRetriever]:
+        """Give meaning-based matches 70% of the score and keyword matches 30%."""
         if self.vector_index is None or self.bm25_retriever is None:
             return None
         vector_retriever = self.vector_index.as_retriever(similarity_top_k=self.top_k)
         return _PageFusionRetriever(
             retrievers=[vector_retriever, self.bm25_retriever],
             llm=MockLLM(),
-            retriever_weights=[0.5, 0.5],
-            similarity_top_k=self.top_k,
+            retriever_weights=[0.7, 0.3],
+            page_limit=self.top_k,
+            per_page=self.passages_per_page,
             num_queries=1,
             mode=FUSION_MODES.RELATIVE_SCORE,
             use_async=False,
@@ -144,6 +220,9 @@ class RAGPipeline:
         force: bool = False,
         index_dir: str | Path = DEFAULT_INDEX_DIR,
     ) -> None:
+
+        """Reuse a compatible index or build one from the supplied documents. Set force=True to
+        rebuild after editing the files."""
         index_path = Path(index_dir).expanduser()
         vector_meta_file = index_path / "docstore.json"
         nodes_file = index_path / "nodes.pkl"
@@ -151,6 +230,7 @@ class RAGPipeline:
         config_file = index_path / "index_config.json"
         config = {
             "embedding_model": self._embedding_model_name,
+            "chunk_strategy": self.chunk_strategy,
             "chunk_sizes": list(self.chunk_sizes),
             "chunk_overlap": self.chunk_overlap,
         }
@@ -161,6 +241,8 @@ class RAGPipeline:
             except (FileNotFoundError, ValueError):
                 pass  # Legacy or incomplete index. Rebuild from the original files.
 
+        if isinstance(saved_config, dict):
+            saved_config.setdefault("chunk_strategy", "hierarchical")
         if saved_config == config:
             console.print("[yellow]Loading existing index from disk...[/]")
             storage_context = StorageContext.from_defaults(persist_dir=str(index_path))
@@ -199,8 +281,10 @@ class RAGPipeline:
             chunk_sizes=list(self.chunk_sizes),
             chunk_overlap=self.chunk_overlap,
         )
-        all_nodes = node_parser.get_nodes_from_documents(docs)
-        self.nodes = get_leaf_nodes(all_nodes)
+        if self.chunk_strategy == "requirements":
+            self.nodes = requirement_nodes(docs, node_parser, self.chunk_sizes[-1], self.chunk_overlap)
+        else:
+            self.nodes = get_leaf_nodes(node_parser.get_nodes_from_documents(docs))
         console.print(f"[cyan]Total recursive leaf chunks: {len(self.nodes)}[/]")
 
         # 3. Build vector, BM25, and hybrid retrievers
@@ -237,6 +321,7 @@ class RAGPipeline:
 
 
     def _get_prompt_history(self) -> List[Dict[str, str]]:
+        """Collect recent messages with speaker labels so the model can follow the conversation."""
         history: List[Dict[str, str]] = []
         for msg in self.memory.get():
             role = str(msg.role.value if hasattr(msg.role, "value") else msg.role)
@@ -249,6 +334,8 @@ class RAGPipeline:
     def _build_messages(
         self, question: str, context_text: str, history: List[Dict[str, str]]
     ) -> List[Dict[str, str]]:
+        """Combine the instructions, conversation, supporting passages and question in reading
+        order."""
         return [
             {"role": "system", "content": self.system_prompt},
             *history,
@@ -266,6 +353,9 @@ class RAGPipeline:
     def query(
         self, question: Optional[str] = None, use_cache: bool = True, show_sources: bool = True
     ) -> str:
+        """Reuse a matching answer or search the documents and ask Groq. Save the exchange for
+        follow-up questions."""
+
         t0 = time.perf_counter()
 
         cleaned_question = (prompts.user_questions if question is None else question).strip()
@@ -293,19 +383,24 @@ class RAGPipeline:
             console.print(f"[dim]Response time: {elapsed:.2f}s[/]")
             return cached_answer
 
-        # 2. Hybrid retrieval (equal semantic and BM25 weights, one chunk per known page)
+        # 2. Hybrid retrieval (70% semantic and 30% BM25 weights)
         retrieved_nodes: List[NodeWithScore] = self.hybrid_retriever.retrieve(cleaned_question)
 
         # 3. Optional cross-encoder reranking
         fusion_scores = {item.node_id: item.score for item in retrieved_nodes}
-        final_nodes: List[NodeWithScore] = retrieved_nodes
+        final_nodes = _select_passages(retrieved_nodes, self.top_k)
         reranked = False
         if self.use_reranker and self.reranker is not None and retrieved_nodes:
             query_bundle = QueryBundle(query_str=cleaned_question)
-            final_nodes = self.reranker.postprocess_nodes(
+            # Score every candidate before taking the best passage from each page.
+            scorer = self.reranker
+            if self.passages_per_page == 2:
+                scorer = scorer.model_copy(update={"top_n": len(retrieved_nodes)})
+            scored = scorer.postprocess_nodes(
                 retrieved_nodes,
                 query_bundle=query_bundle,
             )
+            final_nodes = _select_passages(scored, self.top_n_rerank)
             reranked = True
 
         context_parts: List[str] = []
@@ -365,6 +460,7 @@ class RAGPipeline:
         return answer
 
     def enable_reranker(self, model: Optional[str] = None) -> None:
+        """Turn on a second review of search results, loading a new model only when needed."""
         if model is None:
             model = self._reranker_model_name
         if self.reranker is None or self._reranker_model_name != model:
@@ -377,6 +473,8 @@ class RAGPipeline:
         console.print("[green]Reranker ENABLED[/]")
 
     def disable_reranker(self) -> None:
+        """Use the combined search ranking directly and keep the review model available for
+        later."""
         self.use_reranker = False
         console.print("[yellow]Reranker DISABLED[/]")
 
@@ -385,6 +483,8 @@ class RAGPipeline:
         question: str,
         model: Optional[str] = None, ) -> None:
 
+        """Show answers with and without the second review, then restore the previous model and
+        setting."""
         previous_setting = self.use_reranker
         previous_reranker = self.reranker
         previous_model = self._reranker_model_name
@@ -412,6 +512,7 @@ class RAGPipeline:
 
 
 def _print_sources(docs: List[Dict[str, Any]], method: str) -> None:
+    """Show where each passage came from and how it scored before and after review."""
     table = Table(title=f"Retrieved Sources — {method}", show_lines=False)
     table.add_column("#", width=3)
     table.add_column("Source", width=18)

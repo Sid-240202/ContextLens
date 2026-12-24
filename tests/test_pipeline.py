@@ -20,7 +20,7 @@ class PipelineTests(unittest.TestCase):
         def hit(text, score, **metadata):
             return NodeWithScore(node=TextNode(text=text, metadata=metadata), score=score)
 
-        rag = pipeline.RAGPipeline(use_reranker=False, top_k=4)
+        rag = pipeline.RAGPipeline(use_reranker=False, top_k=4, passages_per_page=1)
         rag.vector_index = Mock()
         rag.vector_index.as_retriever.return_value.retrieve.return_value = [
             hit("best", 10, file_name="a", page_label="9"),
@@ -79,3 +79,29 @@ class PipelineTests(unittest.TestCase):
                 rag.ingest([source], index_dir=index)
             with self.assertRaisesRegex(ValueError, "force=True"):
                 rag.ingest([], index_dir=index, force=True)
+
+    def test_two_passages_compete_for_one_final_slot(self):
+        from RAG.eval import CompletionRecorder
+
+        rag = pipeline.RAGPipeline(use_reranker=False,
+                                   top_k=3, top_n_rerank=2)
+        rag.client = CompletionRecorder()
+        items = [
+            NodeWithScore(node=TextNode(text=text, metadata={"source": "a", "page": page}),
+                          score=score)
+            for page, text, score in [(1, "first", .9), (1, "winner", .8),
+                                      (1, "third", .7), (2, "next", .6), (3, "last", .5)]
+        ]
+        candidates = pipeline._select_passages(items, 3, 2)
+        self.assertEqual([n.node.text for n in candidates], ["first", "winner", "next", "last"])
+        rag.hybrid_retriever = Mock()
+        rag.hybrid_retriever.retrieve.return_value = candidates
+        rag.use_reranker = True
+        rag.reranker = Mock()
+        scorer = rag.reranker.model_copy.return_value
+        scorer.postprocess_nodes.return_value = [items[1], items[0], items[3], items[4]]
+        with patch.object(pipeline, "_print_sources") as sources:
+            rag.query("question", use_cache=False)
+        rag.reranker.model_copy.assert_called_once_with(update={"top_n": 4})
+        self.assertEqual([row["text"] for row in sources.call_args.kwargs["docs"]],
+                         ["winner", "next"])

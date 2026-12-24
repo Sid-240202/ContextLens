@@ -4,22 +4,29 @@ Ask questions about a PDF, check the cited pages, and compare retrieval results 
 
 ## Retrieval results
 
-On six questions about the NIST AI Risk Management Framework 1.0, hybrid retrieval found an expected page in the first five results for **4 of 6 questions (66.7%)**, up from 3 of 6 in the previous run. **Top-1 accuracy was 50%** (3 of 6). These scores measure page retrieval. The run used a stub for answer generation.
+On six questions about the NIST AI Risk Management Framework 1.0, the default pipeline ranked an expected page first for **4 of 6 questions** and in the top three for **6 of 6**. Reranking achieved **83.33% MRR@3** and **83.63% nDCG@3**. These six questions also guided configuration selection, so the scores describe this regression set.
 
 | Method | k | Hit@k | Top-1 accuracy | Recall@k | MRR@k | nDCG@k |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hybrid | 5 | 0.667 | 0.500 | 0.583 | 0.556 | 0.551 |
-| Hybrid | 3 | 0.667 | 0.500 | 0.583 | 0.556 | 0.551 |
-| Hybrid + cross-encoder | 3 | 0.667 | 0.500 | 0.583 | 0.583 | 0.541 |
+| Hybrid | 5 | 0.833 | 0.500 | 0.750 | 0.597 | 0.591 |
+| Hybrid | 3 | 0.667 | 0.500 | 0.583 | 0.556 | 0.519 |
+| Hybrid + cross-encoder | 3 | 1.000 | 0.667 | 0.917 | 0.833 | 0.836 |
 
-All six queries returned five distinct pages before reranking and three afterward. Reranking moved page 20 from third to first on one paraphrase and page 24 from first to second on GOVERN 5.1. Overall top-1 accuracy stayed the same.
+### Choosing the candidate limit
 
-This local [evaluation](RAG/eval.py) used `sentence-transformers/all-MiniLM-L6-v2` embeddings and `cross-encoder/ms-marco-MiniLM-L-6-v2` reranking. The default BGE embedding model was not evaluated. With only six questions, a single additional hit changes the hit rate by 16.7 percentage points.
+The pipeline and evaluator share a default of `top_k=10`. It tied 15 for the best ranking scores and took less time in these local runs. Each run used `BAAI/bge-small-en-v1.5` embeddings, `BAAI/bge-reranker-base` reranking and a local stub for answer generation. Timings are machine-specific medians across the six reranked queries.
+
+| Candidate limit | MRR@3 | nDCG@3 | Median query time |
+| ---: | ---: | ---: | ---: |
+| 5 | 66.67% | 60.22% | 134 ms |
+| 10 | 83.33% | 83.63% | 242 ms |
+| 15 | 83.33% | 83.63% | 375 ms |
+| 20 | 75.00% | 77.48% | 527 ms |
 
 ## How it works
 
 1. **Ingest.** LlamaIndex reads PDFs, splits pages into hierarchical chunks, and saves an embedded vector index and the chunks for reuse.
-2. **Retrieve.** Relative-score fusion weights vector and BM25 rankings equally. For each known source and page, only the highest-ranked chunk counts toward the result limit. An optional cross-encoder reranks those results.
+2. **Retrieve.** The pipeline weights semantic search at 70% and BM25 at 30%. It selects up to 10 candidate pages and reranks up to two passages per page. The best passage from each of the three highest-scoring pages goes to Groq.
 3. **Answer.** Groq receives the selected chunks, page labels, and recent conversation. The system prompt asks for evidence-based answers and explicit abstention when the retrieved context is insufficient.
 
 The local app uses **FastAPI** for the API and **Gradio** for Chat and Evaluation. Web chats keep their histories separate. Direct pipeline queries can use a TTL cache keyed by both the question and conversation history. Web chat bypasses that cache.
@@ -45,7 +52,7 @@ python -c 'from RAG.pipeline import RAGPipeline; RAGPipeline(use_reranker=False)
 python main.py
 ```
 
-Run the indexing command above once for older indexes that lack `index_config.json`. When you supply source files, `ingest()` automatically rebuilds if the embedding model, chunk sizes, or overlap changed. Use `force=True` when the documents themselves change. The API and evaluator load an existing index without source files, so they require matching settings. For a custom embedding model, pass the same model name to `python -m RAG.eval --embedding-model MODEL`.
+Run the indexing command above once for older indexes that lack `index_config.json`. When you supply source files, `ingest()` automatically rebuilds if the embedding model, chunking strategy, chunk sizes, or overlap changed. Use `force=True` when the documents themselves change. The API and evaluator load an existing index without source files, so they require matching settings. For a custom embedding model, pass the same model name to `python -m RAG.eval --embedding-model MODEL`.
 
 Open [the local app](http://127.0.0.1:7860) and ask **“What are the four functions of the AI Risk Management Framework?”** The first run may download model weights. The API docs are at [`/docs`](http://127.0.0.1:7860/docs).
 
@@ -65,7 +72,9 @@ The active question also drives the cache test. The full evaluation still runs i
 
 After indexing the sample PDF, open the **Evaluation** tab or save a local report with `python -m RAG.eval > eval.json`. Compare `retrieval.summary` with the [results above](#retrieval-results) and inspect `retrieval.cases` for the expected and retrieved pages.
 
-In the same run, cache misses took 26.19 ms at p50 and 28.22 ms at p95. Cache hits took 0.30 ms at p50 and 0.95 ms at p95. These machine-specific timings cover 10 trials per condition with a local completion stub. Cache isolation and literal-brace checks passed. Live answer quality was unmeasured.
+Run `python -m RAG.eval --top-k 15` to change the candidate limit without rebuilding the index. Use `--passages-per-page 1` to compare with a single passage per page. The evaluator accepts `--chunk-strategy hierarchical` (default) or `--chunk-strategy requirements` for NIST requirement tables, and `--leaf-size 256` (default) or `--leaf-size 512`. Match these options to the index selected with `--index-dir`.
+
+Run the regression tests with `python -m unittest discover -s tests`.
 
 | Layer | Measurements |
 | --- | --- |
@@ -81,6 +90,7 @@ The default evaluation uses local retrieval and a stubbed completion, so its lat
 | --- | --- |
 | [`main.py`](main.py) | Starts the web app or runs the saved CLI question |
 | [`RAG/pipeline.py`](RAG/pipeline.py) | Ingestion, retrieval, reranking, and answer generation |
+| [`RAG/chunking.py`](RAG/chunking.py) | Optional splitting of NIST tables into individual requirements |
 | [`RAG/prompts.py`](RAG/prompts.py) | Chat templates, CLI question, evaluation inputs, and judge prompts |
 | [`RAG/eval.py`](RAG/eval.py) | Evaluation cases, scoring, and JSON reports |
 | [`server/`](server/) | FastAPI endpoints and Gradio UI |

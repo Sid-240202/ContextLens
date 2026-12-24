@@ -44,7 +44,7 @@ def load_pipeline():
 
     if not all((DEFAULT_INDEX_DIR / name).is_file() for name in ("docstore.json", "nodes.pkl")):
         raise RuntimeError("The saved rag_index is missing. Ingest a document before starting the API.")
-    pipeline = RAGPipeline(use_reranker=False)
+    pipeline = RAGPipeline()
     pipeline.ingest([])
     return pipeline
 

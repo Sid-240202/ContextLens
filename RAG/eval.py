@@ -1,38 +1,60 @@
 """Evaluate the indexed AI Risk Management PDF with python -m RAG.eval."""
 
+# Let type hints refer to classes before Python loads them.
 from __future__ import annotations
 
+# Read command-line options such as the index folder and whether to run live checks.
 import argparse
+# Write the evaluation report in JSON format.
 import json
+# Calculate ranking discounts, select a timing percentile and handle missing scores.
 import math
+# Read the Groq API key from the environment.
 import os
+# Close resources when evaluation ends, even if a check fails.
 from contextlib import ExitStack
+# Create records with named fields for test cases and recorded chats.
 from dataclasses import dataclass
+# Reuse the same scoring rule across questions.
 from functools import cache
+# Build and check file and folder paths.
 from pathlib import Path
+# mean calculates the average score. median finds the middle response time.
 from statistics import mean, median
+# Measure elapsed time for each test request.
 from time import perf_counter
+# TYPE_CHECKING limits imports to code analysis. Unpack describes the named inputs accepted by
+# the recorder.
 from typing import TYPE_CHECKING, Unpack
+# Temporarily replace part of the pipeline to observe or isolate a test.
 from unittest.mock import patch
 
+# ChatCompletion holds a full reply. ChatCompletionMessage holds the assistant's text.
+# ChatCompletionMessageParam describes an incoming chat message.
 from groq.types.chat import ChatCompletion, ChatCompletionMessage, ChatCompletionMessageParam
+# Wrap one possible answer and the reason generation ended.
 from groq.types.chat.chat_completion import Choice
+# Check that extracted citations contain the expected fields and value types.
 from pydantic import BaseModel
 
+# Provide test questions, sample conversations and judging instructions.
 from RAG import prompts
 
+# Describe the client, the operation that generates a reply and the request fields it accepts.
 from .completion import CompletionClient, CompletionEndpoint, CompletionRequest
 
 if TYPE_CHECKING:
+    # Describe the system under test without loading its models here.
     from .pipeline import RAGPipeline
 
 
 PDF = "AI_Risk_Management.pdf"
-DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+DEFAULT_RERANKER = "BAAI/bge-reranker-base"
 
 
 @dataclass(frozen=True)
 class RetrievalCase:
+    """Pair a test question with the expected pages and a reference answer."""
     group: str
     question: str
     pages: tuple[str, ...]
@@ -56,7 +78,8 @@ RETRIEVAL_CASES = (
 
 
 def rank_metrics(rows, expected_pages, k):
-    """Score unique relevant pages at their original chunk ranks."""
+    """Check the first k results for expected pages. Count each page once and reward earlier
+    matches."""
     expected = {(PDF, page) for page in expected_pages}
     seen = set()
     relevant_ranks = []
@@ -77,18 +100,21 @@ def rank_metrics(rows, expected_pages, k):
 
 @dataclass(frozen=True)
 class RecordedChat:
+    """Give the recorder the same chat interface as the live client."""
     completions: CompletionEndpoint
 
 
 class CompletionRecorder:
-    """Record the real pipeline payload and optionally delegate to Groq."""
+    """Save the messages sent for each answer so tests can check what the model received."""
 
     def __init__(self, delegate: CompletionEndpoint | None = None) -> None:
+        """Start an empty request log and optionally connect the recorder to a live client."""
         self.delegate = delegate
         self.requests: list[list[ChatCompletionMessageParam]] = []
         self.chat = RecordedChat(completions=self)
 
     def create(self, **kwargs: Unpack[CompletionRequest]) -> ChatCompletion:
+        """Record the request, then return a numbered test reply or forward the request to Groq."""
         self.requests.append(kwargs["messages"])
         if self.delegate is not None:
             return self.delegate.create(**kwargs)
@@ -104,10 +130,11 @@ class CompletionRecorder:
         )
 
     def close(self) -> None:
-        """The recorder owns no network resources."""
+        """Allow normal client cleanup. The caller manages any live connection."""
 
 
 def score_retrieval_arm(rows, case, k, metrics=None):
+    """Score one search method for one question and optionally judge the passage text."""
     scores = rank_metrics(rows, case.pages, k)
     if not metrics:
         return scores
@@ -122,20 +149,26 @@ def score_retrieval_arm(rows, case, k, metrics=None):
 
 
 def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None):
+    """Compare the pages found before and after reranking and summarize results across
+    questions."""
     metrics = metrics or {}
     results = []
     for case in RETRIEVAL_CASES:
         rag.memory.reset()
         source_rows.clear()
+        timings = []
         if skip_reranker:
             rag.query(case.question, use_cache=False)
         else:
             original_query = rag.query
 
             def isolated_query(*args, **kwargs):
-                # Keep the comparison arms independent of each other's answers.
+                """Clear chat history so the first answer cannot influence the second."""
                 rag.memory.reset()
-                return original_query(*args, **kwargs)
+                start = perf_counter()
+                answer = original_query(*args, **kwargs)
+                timings.append((perf_counter() - start) * 1000)
+                return answer
 
             with patch.object(rag, "query", isolated_query):
                 rag.compare_reranker(case.question)
@@ -147,12 +180,14 @@ def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None):
             "expected_pages": case.pages,
             "hybrid_at_5": score_retrieval_arm(hybrid, case, 5, metrics),
             "hybrid_at_3": score_retrieval_arm(hybrid, case, 3, metrics),
+            "candidate_pages": [row["page"] for row in source_rows[0]],
             "hybrid_pages": [row["page"] for row in hybrid],
         }
 
         if not skip_reranker:
             rerank = source_rows[1][:3]
             result.update(
+                reranked_query_ms=round(timings[-1], 2),
                 rerank_at_3=score_retrieval_arm(rerank, case, 3, metrics),
                 rerank_pages=[row["page"] for row in rerank],
             )
@@ -188,6 +223,7 @@ def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None):
 
 
 def latency_summary(samples):
+    """Report the median response time and the time within which 95% of requests finished."""
     ordered = sorted(samples)
     return {
         "samples": len(ordered),
@@ -197,15 +233,19 @@ def latency_summary(samples):
 
 
 def evaluate_system(rag, recorder, chat_message, repeats):
+    """Check response times, answer reuse across conversations and handling of literal
+    braces."""
     question = prompts.user_questions
     cold, cached = [], []
 
     def seed(topic):
+        """Start each trial with a known conversation about the chosen topic."""
         rag.memory.reset()
         rag.memory.put(chat_message(role="user", content=topic))
         rag.memory.put(chat_message(role="assistant", content=prompts.CACHE_REPLY))
 
     def timed_query():
+        """Return the answer and how many milliseconds it took."""
         start = perf_counter()
         answer = rag.query(question, show_sources=False)
         return answer, (perf_counter() - start) * 1000
@@ -241,17 +281,21 @@ def evaluate_system(rag, recorder, chat_message, repeats):
 
 
 class Citation(BaseModel):
+    """Identify one cited document, page and optional passage number."""
     source: str
     page: str
     chunk: int | None
 
 
 class CitationList(BaseModel):
+    """Collect all references the judge finds in an answer."""
     citations: list[Citation]
 
 
 @cache
 def abstention_metric():
+    """Create a yes-or-no check for whether the model declined to answer."""
+    # Define a check with a fixed set of outcomes, such as yes or no.
     from ragas.metrics import DiscreteMetric
 
     return DiscreteMetric(
@@ -262,7 +306,8 @@ def abstention_metric():
 
 
 def judge_answer(llm, question, answer, rows, history, faithfulness, *, follow_up=False):
-    """Score one live answer. Keep original chunk numbers even across empty rows."""
+    """Check support for the answer, citation matches and whether the model declined to
+    answer. For follow-ups, also check consistency with earlier messages."""
     chunks = {
         index: {"source": row["source"], "page": str(row["page"]), "text": row["text"]}
         for index, row in enumerate(rows, start=1) if row["text"].strip()
@@ -270,6 +315,7 @@ def judge_answer(llm, question, answer, rows, history, faithfulness, *, follow_u
     abstained = abstention_metric().score(llm=llm, question=question, answer=answer).value == "yes"
     consistent = False
     if follow_up:
+        # Define a check with a fixed set of outcomes, such as yes or no.
         from ragas.metrics import DiscreteMetric
 
         memory = DiscreteMetric(
@@ -304,10 +350,13 @@ def judge_answer(llm, question, answer, rows, history, faithfulness, *, follow_u
 def evaluate_generation(
     rag: RAGPipeline, client: CompletionClient, judge_model: str, source_rows, llm, faithfulness_metric
 ):
+    """Test live answers on supported questions, questions with missing evidence and a
+    follow-up."""
     recorder = CompletionRecorder(client.chat.completions)
     rag.client = recorder
 
     def run(question, *, follow_up=False):
+        """Ask and score one question, keeping earlier messages only for a follow-up."""
         if not follow_up:
             rag.memory.reset()
         source_rows.clear()
@@ -344,7 +393,20 @@ def evaluate_generation(
 
 
 def main():
+    """Read the options, open the saved index, run the selected checks and print a JSON
+    report."""
+    # Use the same candidate limit as chat unless the caller overrides it.
+    from . import pipeline
+
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chunk-strategy", choices=("hierarchical", "requirements"), default="hierarchical")
+    parser.add_argument(
+        "--top-k", type=int, default=pipeline.DEFAULT_TOP_K,
+        help=f"Candidate page limit before reranking (minimum 5, default %(default)s, "
+             f"tested values {pipeline.TOP_K_OPTIONS})",
+    )
+    parser.add_argument("--passages-per-page", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--leaf-size", type=int, choices=(256, 512), default=256)
     parser.add_argument("--index-dir", type=Path)
     parser.add_argument("--embedding-model", default=None)
     parser.add_argument("--reranker-model", default=DEFAULT_RERANKER)
@@ -353,12 +415,13 @@ def main():
     parser.add_argument("--judge-model", help="Groq judge model, defaults to the pipeline model")
     parser.add_argument("--repeats", type=int, default=10, help="Number of cache timing trials")
     args = parser.parse_args()
+    if args.top_k < 5:
+        parser.error("--top-k must be at least 5 for the hybrid@5 comparison")
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
 
+    # Keep pipeline output out of the JSON report.
     from rich.console import Console
-
-    from . import pipeline
 
     index_dir = (args.index_dir or pipeline.DEFAULT_INDEX_DIR).expanduser()
     if not all((index_dir / name).is_file() for name in ("docstore.json", "nodes.pkl")):
@@ -375,13 +438,21 @@ def main():
             "use_reranker": not args.skip_reranker,
             "embedding_model": args.embedding_model or pipeline.DEFAULT_EMBEDDING,
             "reranker_model": args.reranker_model,
-            "top_k": 5,
+            "passages_per_page": args.passages_per_page,
+            "chunk_strategy": args.chunk_strategy,
+            "chunk_sizes": (1024, 512, 256) if args.leaf_size == 256 else (1024, 512),
+            "top_k": args.top_k,
             "top_n_rerank": 3,
         }
         retrieval_metrics = {}
         if args.live:
+            # Connect to Groq through its OpenAI-compatible interface.
             from openai import OpenAI
+            # Let the evaluation library use the selected model as a judge.
             from ragas.llms import llm_factory
+            # ContextPrecisionWithReference checks whether useful passages rank early.
+            # ContextRecall checks coverage of the reference answer. Faithfulness checks
+            # whether the passages support the generated answer.
             from ragas.metrics.collections import ContextPrecisionWithReference, ContextRecall, Faithfulness
 
             rag = pipeline.RAGPipeline(**settings)
@@ -409,6 +480,10 @@ def main():
         report = {
             "index": str(index_dir.resolve()),
             "source": PDF,
+            "passages_per_page": args.passages_per_page,
+            "chunk_strategy": args.chunk_strategy,
+            "leaf_size": args.leaf_size,
+            "top_k": args.top_k,
             "reranker_enabled": not args.skip_reranker,
             "retrieval": evaluate_retrieval(rag, source_rows, args.skip_reranker, retrieval_metrics),
             "system": evaluate_system(rag, recorder, pipeline.ChatMessage, args.repeats),
