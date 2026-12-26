@@ -6,7 +6,7 @@ python-dotenv
 rich>=14.0.0
 
 # Tokens
-transformers
+transformers[kernels]==5.3.0
 tokenizers
 openai
 together
@@ -16,7 +16,8 @@ chonkie
 langchain-text-splitters
 
 # Search
-sentence-transformers>=6.3.0
+sentence-transformers==5.3.0
+pylate==1.6.0
 faiss-cpu
 weaviate-client==4.25.1
 

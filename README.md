@@ -4,13 +4,26 @@ Ask questions about a PDF, check the cited pages, and compare retrieval results 
 
 ## Retrieval results
 
-On six questions about the NIST AI Risk Management Framework 1.0, the default pipeline ranked an expected page first for **4 of 6 questions** and in the top three for **6 of 6**. Reranking achieved **83.33% MRR@3** and **83.63% nDCG@3**. These six questions also guided configuration selection, so the scores describe this regression set.
+On six questions about the NIST AI Risk Management Framework 1.0, the default pipeline ranked an expected page first for **5 of 6 questions** and in the top three for **6 of 6**. Reranking achieved **91.67% MRR@3** and **87.40% nDCG@3**. These six questions also guided configuration selection, so the scores describe this regression set.
 
 | Method | k | Hit@k | Top-1 accuracy | Recall@k | MRR@k | nDCG@k |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Hybrid | 5 | 1.000 | 0.500 | 0.917 | 0.644 | 0.667 |
 | Hybrid | 3 | 0.833 | 0.500 | 0.750 | 0.611 | 0.602 |
-| Hybrid + cross-encoder | 3 | 1.000 | 0.667 | 0.917 | 0.833 | 0.836 |
+| Hybrid + BGE cross-encoder | 3 | 1.000 | 0.667 | 0.917 | 0.833 | 0.836 |
+| Hybrid + ColBERTv2 (default) | 3 | 1.000 | 0.833 | 0.917 | 0.917 | 0.874 |
+
+### Reranker comparison
+
+PyLate and the earlier custom ColBERTv2 implementation returned the same three pages in the same order for every question. PyLate is the default because it handles token encoding and scoring through its built-in API. The BGE cross-encoder remains available for comparison.
+
+| Reranker | MRR@3 | nDCG@3 | Top-1 accuracy | Median warm query | Passage preparation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BGE cross-encoder | 83.33% | 83.63% | 66.67% | 528.68 ms | None |
+| Custom ColBERTv2 (historical) | 91.67% | 87.40% | 83.33% | 22.08 ms | 3.56 s |
+| **PyLate ColBERTv2** | **91.67%** | **87.40%** | **83.33%** | **21.46 ms** | **4.35 s** |
+
+Each median covers six local queries with the answer cache disabled and a stub in place of Groq. Model loading and passage preparation happen before timing. An earlier 24-query comparison measured 503.8 ms for BGE and 19.86 ms for custom ColBERTv2. Timings vary across runs and machines. The small gap between the two ColBERT implementations falls within that variation.
 
 ### Choosing the candidate limit
 
@@ -26,8 +39,11 @@ The pipeline and evaluator share a default of `top_k=10`. In the earlier 70% sem
 ## How it works
 
 1. **Ingest.** LlamaIndex reads PDFs, splits pages into hierarchical chunks, and saves an embedded vector index and the chunks for reuse.
-2. **Retrieve.** The pipeline weights semantic search at 80% and BM25 at 20%. It selects up to 10 candidate pages and reranks up to two passages per page. The best passage from each of the three highest-scoring pages goes to Groq.
-3. **Answer.** Groq receives the selected chunks, page labels, and recent conversation. The system prompt asks for evidence-based answers and explicit abstention when the retrieved context is insufficient.
+2. **Retrieve.** The pipeline combines BGE semantic search (80%) with BM25 keyword search (20%). It selects up to 10 candidate pages and keeps up to two passages per page.
+3. **Rerank.** PyLate encodes passage tokens once when the index loads and keeps the vectors in memory. At query time, ColBERTv2 encodes the question separately. This approach is called late interaction. For each query token, MaxSim finds the strongest match among a passage’s tokens and sums those matches into a passage score.
+4. **Answer.** Groq receives the best passage from each of the three highest-ranked pages, page labels and recent conversation. The prompt asks for citations and directs the model to abstain when the evidence is insufficient.
+
+[![ContextLens architecture showing indexing, hybrid retrieval, ColBERTv2 reranking and evaluation](RAG/system_architecture.png)](RAG/system_architecture.svg)
 
 The local app uses **FastAPI** for the API and **Gradio** for Chat and Evaluation. Web chats keep their histories separate. Direct pipeline queries can use a TTL cache keyed by both the question and conversation history. Web chat bypasses that cache.
 
@@ -71,6 +87,13 @@ The active question also drives the cache test. The full evaluation still runs i
 ## Evaluation
 
 After indexing the sample PDF, open the **Evaluation** tab or save a local report with `python -m RAG.eval > eval.json`. Compare `retrieval.summary` with the [results above](#retrieval-results) and inspect `retrieval.cases` for the expected and retrieved pages.
+
+Run both supported rerankers against the same index. Compare `retrieval.summary.rerank_at_3`, the median of `reranked_query_ms` across cases and the separate `passage_preparation_ms` field.
+
+```bash
+python -m RAG.eval > rag_index/pylate.json
+python -m RAG.eval --reranker-model BAAI/bge-reranker-base > rag_index/bge.json
+```
 
 Run `python -m RAG.eval --top-k 15` to change the candidate limit without rebuilding the index. Use `--passages-per-page 1` to compare with a single passage per page. Use `--leaf-size 256` (default) or `--leaf-size 512` to match the hierarchical index selected with `--index-dir`.
 

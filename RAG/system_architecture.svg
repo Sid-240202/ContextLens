@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1210" width="1600" height="1210" role="img" aria-labelledby="title desc">
 <title id="title">ContextLens system architecture</title>
-<desc id="desc">PDF indexing feeds hybrid retrieval. Questions pass through search and optional reranking to Groq for cited answers. The evaluation branch measures retrieval and optionally checks live answers.</desc>
+<desc id="desc">PDF indexing feeds hybrid retrieval. Questions pass through search and optional ColBERTv2 reranking to Groq for cited answers. The evaluation branch measures retrieval and optionally checks live answers.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#60768c"/></marker></defs>
 <rect x="0" y="0" width="1600" height="1210" fill="#f2f6fa" rx="0" stroke="none" stroke-width="1.5"/>
 <rect x="0" y="0" width="1600" height="107" fill="#112d49" rx="0" stroke="none" stroke-width="1.5"/>
@@ -67,8 +67,8 @@
 <path d="M795 647V683" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
 <rect x="570" y="808" width="450" height="100" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
 <rect x="571" y="823" width="5" height="70" fill="#a84a10" rx="2" stroke="none" stroke-width="1.5"/>
-<text x="593" y="841" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#a84a10">Optional BGE reranker</text>
-<text x="593" y="870" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">Best passage from each of the top 3 pages</text>
+<text x="593" y="841" font-family="Arial, sans-serif" font-weight="700" font-size="23" fill="#a84a10">PyLate · ColBERTv2 reranking</text>
+<text x="593" y="870" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">MaxSim scores · Top 3 distinct pages</text>
 <path d="M795 770V806" stroke="#60768c" stroke-width="2.5" fill="none"  marker-end="url(#arrow)" stroke-linejoin="round"/>
 <rect x="1100" y="181" width="450" height="118" fill="white" rx="13" stroke="#cedbe6" stroke-width="1.5"/>
 <rect x="1101" y="196" width="5" height="88" fill="#127451" rx="2" stroke="none" stroke-width="1.5"/>
@@ -118,14 +118,14 @@
 <text x="474" y="1127" font-family="Arial, sans-serif" font-weight="400" font-size="19" fill="#405771">and follow-up consistency.</text>
 <rect x="855" y="980" width="680" height="175" fill="#09555e" rx="14" stroke="none" stroke-width="1.5"/>
 <text x="878" y="1016" font-family="Arial, sans-serif" font-weight="700" font-size="22" fill="white">Page retrieval   /   6 NIST questions</text>
-<text x="878" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">83.33%</text>
+<text x="878" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">91.67%</text>
 <text x="878" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">MRR@3</text>
-<text x="1009" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">83.63%</text>
+<text x="1009" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">87.40%</text>
 <text x="1009" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">nDCG@3</text>
 <text x="1140" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">100%</text>
 <text x="1140" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">Hit@3</text>
 <text x="1271" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">91.67%</text>
 <text x="1271" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">Recall@3</text>
-<text x="1402" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">66.67%</text>
+<text x="1402" y="1077" font-family="Arial, sans-serif" font-weight="700" font-size="27" fill="white">83.33%</text>
 <text x="1402" y="1114" font-family="Arial, sans-serif" font-weight="400" font-size="18" fill="#beebe8">Top-1</text>
 </svg>

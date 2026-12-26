@@ -17,6 +17,8 @@ from typing import Any, Dict, List, Optional, cast
 
 # Reuse recent answers until they expire or the cache fills up.
 from cachetools import TTLCache
+# Keep the passage cache private when copying reranker settings.
+from pydantic import BaseModel, PrivateAttr
 # Send the question and supporting passages to Groq for an answer.
 from groq import Groq
 # SimpleDirectoryReader reads the files. StorageContext manages saved index data.
@@ -45,7 +47,7 @@ from llama_index.core.retrievers import QueryFusionRetriever
 from llama_index.core.retrievers.fusion_retriever import FUSION_MODES
 # NodeWithScore pairs a passage with its score. QueryBundle carries the question to the
 # reranker.
-from llama_index.core.schema import NodeWithScore, QueryBundle
+from llama_index.core.schema import MetadataMode, NodeWithScore, QueryBundle
 # Store chat messages in memory for the current session.
 from llama_index.core.storage.chat_store import SimpleChatStore
 # Turn text into numbers so we can compare the meanings of questions and passages.
@@ -135,6 +137,66 @@ class _PageFusionRetriever(QueryFusionRetriever):
         return _select_passages(ranked, self.page_limit, self.per_page)
 
 
+COLBERT_MODEL = "colbert-ir/colbertv2.0"
+
+
+class ColBERTRerank(BaseModel):
+    """Encode each document once and compare its token vectors with each new query."""
+
+    top_n: int
+    _vectors: dict = PrivateAttr(default_factory=dict)
+    _encoder: Any = PrivateAttr()
+
+    def __init__(self, model: str, top_n: int):
+        """Load the pretrained token encoder through PyLate."""
+        from pylate import models
+
+        super().__init__(top_n=top_n)
+        self._encoder = models.ColBERT(
+            model_name_or_path=model, query_length=32, document_length=180,
+            attend_to_expansion_tokens=False,
+        )
+
+    def prepare(self, nodes, *, reset=False):
+        """Cache passages by the exact text scored, including embedding metadata."""
+        if reset:
+            self._vectors.clear()
+        texts = [n.get_content(metadata_mode=MetadataMode.EMBED) for n in nodes]
+        missing = list(dict.fromkeys(t for t in texts if t not in self._vectors))
+        for start in range(0, len(missing), 8):
+            batch = missing[start:start + 8]
+            vectors = self._encoder.encode(batch, is_query=False, show_progress_bar=False)
+            self._vectors.update(zip(batch, vectors, strict=True))
+        return texts
+
+    def postprocess_nodes(self, nodes: list[NodeWithScore], *, query_bundle: QueryBundle):
+        """Let PyLate score cached passages and map the ranked IDs back to their citations."""
+        from pylate import rank
+
+        if not nodes:
+            return []
+        texts = self.prepare([item.node for item in nodes])
+        queries = self._encoder.encode(
+            [query_bundle.query_str], is_query=True, show_progress_bar=False
+        )
+        ranked = rank.rerank(
+            documents_ids=[list(range(len(nodes)))],
+            queries_embeddings=queries,
+            documents_embeddings=[[self._vectors[text] for text in texts]],
+        )[0]
+        return [
+            nodes[hit["id"]].model_copy(update={"score": hit["score"]})
+            for hit in ranked[:self.top_n]
+        ]
+
+
+def _make_reranker(model: str, top_n: int):
+    """Use ColBERT by default and support explicit cross-encoder comparisons."""
+    if model == COLBERT_MODEL:
+        return ColBERTRerank(model=model, top_n=top_n)
+    return SentenceTransformerRerank(model=model, top_n=top_n)
+
+
 class RAGPipeline:
     """Prepare documents for search and answer questions using the passages found."""
     def __init__(
@@ -144,7 +206,7 @@ class RAGPipeline:
         show_reranker_comparison: bool = True,
         cache_ttl: int = 3600,
         embedding_model: str = DEFAULT_EMBEDDING,
-        reranker_model: str = "BAAI/bge-reranker-base",
+        reranker_model: str = COLBERT_MODEL,
         top_k: int = DEFAULT_TOP_K,
         top_n_rerank: int = 3,
         max_tokens: int = 1024,
@@ -171,12 +233,13 @@ class RAGPipeline:
         self._reranker_model_name = reranker_model
         self.embedding_model = HuggingFaceEmbedding(model_name=embedding_model)
         self.nodes: List[Any] = []
+        self.passage_preparation_ms = 0.0
         self.vector_index: Optional[VectorStoreIndex] = None
         self.bm25_retriever: Optional[BM25Retriever] = None
         self.hybrid_retriever: Optional[QueryFusionRetriever] = None
 
-        self.reranker: Optional[SentenceTransformerRerank] = (
-            SentenceTransformerRerank(model=reranker_model, top_n=top_n_rerank)
+        self.reranker = (
+            _make_reranker(model=reranker_model, top_n=top_n_rerank)
             if use_reranker
             else None
         )
@@ -187,6 +250,14 @@ class RAGPipeline:
             chat_store_key="default",
         )
         self.client: CompletionClient = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+
+    def _prepare_passages(self) -> None:
+        """Build the ColBERT token cache once per index load, before serving queries."""
+        self.passage_preparation_ms = 0.0
+        if isinstance(self.reranker, ColBERTRerank) and self.nodes:
+            start = time.perf_counter()
+            self.reranker.prepare(self.nodes, reset=True)
+            self.passage_preparation_ms = (time.perf_counter() - start) * 1000
 
     def _build_hybrid_retriever(self) -> Optional[QueryFusionRetriever]:
         """Give meaning-based matches 80% of the score and keyword matches 20%."""
@@ -255,6 +326,7 @@ class RAGPipeline:
             )
             self.hybrid_retriever = self._build_hybrid_retriever()
             self.cache.clear()
+            self._prepare_passages()
             console.print(
                 f"[green]Loaded {len(self.nodes)} recursive chunks from {index_path} (hybrid ready).[/]"
             )
@@ -291,6 +363,7 @@ class RAGPipeline:
         self.hybrid_retriever = self._build_hybrid_retriever()
 
         self.cache.clear()
+        self._prepare_passages()
 
         # Write the configuration last so interrupted writes cannot look reusable.
         index_path.mkdir(parents=True, exist_ok=True)
@@ -377,7 +450,7 @@ class RAGPipeline:
         # 2. Hybrid retrieval (80% semantic and 20% BM25 weights)
         retrieved_nodes: List[NodeWithScore] = self.hybrid_retriever.retrieve(cleaned_question)
 
-        # 3. Optional cross-encoder reranking
+        # 3. Optional passage reranking
         fusion_scores = {item.node_id: item.score for item in retrieved_nodes}
         final_nodes = _select_passages(retrieved_nodes, self.top_k)
         reranked = False
@@ -455,11 +528,12 @@ class RAGPipeline:
         if model is None:
             model = self._reranker_model_name
         if self.reranker is None or self._reranker_model_name != model:
-            self.reranker = SentenceTransformerRerank(
+            self.reranker = _make_reranker(
                 model=model,
                 top_n=self.top_n_rerank,
             )
             self._reranker_model_name = model
+            self._prepare_passages()
         self.use_reranker = True
         console.print("[green]Reranker ENABLED[/]")
 
@@ -479,6 +553,7 @@ class RAGPipeline:
         previous_setting = self.use_reranker
         previous_reranker = self.reranker
         previous_model = self._reranker_model_name
+        previous_preparation_ms = self.passage_preparation_ms
         try:
             console.rule("[bold]Without Reranker[/]")
             self.disable_reranker()
@@ -499,6 +574,7 @@ class RAGPipeline:
             self.use_reranker = previous_setting
             self.reranker = previous_reranker
             self._reranker_model_name = previous_model
+            self.passage_preparation_ms = previous_preparation_ms
 
 
 

@@ -49,7 +49,6 @@ if TYPE_CHECKING:
 
 
 PDF = "AI_Risk_Management.pdf"
-DEFAULT_RERANKER = "BAAI/bge-reranker-base"
 
 
 @dataclass(frozen=True)
@@ -408,7 +407,7 @@ def main():
     parser.add_argument("--leaf-size", type=int, choices=(256, 512), default=256)
     parser.add_argument("--index-dir", type=Path)
     parser.add_argument("--embedding-model", default=None)
-    parser.add_argument("--reranker-model", default=DEFAULT_RERANKER)
+    parser.add_argument("--reranker-model", default=pipeline.COLBERT_MODEL)
     parser.add_argument("--skip-reranker", action="store_true", help="Run only the hybrid retrieval arm")
     parser.add_argument("--live", action="store_true", help="Send questions, retrieved excerpts and judge requests to Groq")
     parser.add_argument("--judge-model", help="Groq judge model, defaults to the pipeline model")
@@ -476,6 +475,8 @@ def main():
             parser.error(f"Retrieval labels require an index containing {PDF}")
         rag.client = recorder
         report = {
+            "reranker_model": args.reranker_model if rag.use_reranker else None,
+            "passage_preparation_ms": round(rag.passage_preparation_ms, 2),
             "index": str(index_dir.resolve()),
             "source": PDF,
             "passages_per_page": args.passages_per_page,
