@@ -27,14 +27,14 @@ Each median covers six local queries with the answer cache disabled and a stub i
 
 ### Choosing the candidate limit
 
-The pipeline and evaluator share a default of `top_k=10`. In the earlier 70% semantic and 30% BM25 comparison below, 10 tied 15 for the best ranking scores and took less time in these local runs. Each run used `BAAI/bge-small-en-v1.5` embeddings, `BAAI/bge-reranker-base` reranking and a local stub for answer generation. Timings are machine-specific medians across the six reranked queries.
+The pipeline and evaluator default to `top_k=10`, which achieved the highest MRR@3 and nDCG@3 on these six NIST questions. This separate sweep used 80% semantic search, 20% BM25 and PyLate ColBERTv2 with up to two passages per page. Median warm query times varied by less than half a millisecond across settings.
 
-| Candidate limit | MRR@3 | nDCG@3 | Median query time |
+| Candidate limit | MRR@3 | nDCG@3 | Median warm query time |
 | ---: | ---: | ---: | ---: |
-| 5 | 66.67% | 60.22% | 134 ms |
-| 10 | 83.33% | 83.63% | 242 ms |
-| 15 | 83.33% | 83.63% | 375 ms |
-| 20 | 75.00% | 77.48% | 527 ms |
+| 5 | 66.67% | 60.22% | 21.45 ms |
+| **10** | **91.67%** | **87.40%** | 21.21 ms |
+| 15 | 83.33% | 83.63% | 21.64 ms |
+| 20 | 83.33% | 83.63% | 21.34 ms |
 
 ## How it works
 

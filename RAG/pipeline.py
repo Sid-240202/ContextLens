@@ -83,13 +83,13 @@ DEFAULT_INDEX_DIR = PROJECT_ROOT / "rag_index"
 DEFAULT_EMBEDDING = "BAAI/bge-small-en-v1.5"
 TOP_K_OPTIONS = [5, 10, 15, 20]
 
-# Earlier 70/30 benchmark on six NIST questions with two passages per page.
-# top_k | MRR@3  | nDCG@3 | Median query time
-#     5 | 66.67% | 60.22% | 134 ms
-#    10 | 83.33% | 83.63% | 242 ms  <-- Best balance of ranking and speed
-#    15 | 83.33% | 83.63% | 375 ms
-#    20 | 75.00% | 77.48% | 527 ms
-# 10 tied 15 for the highest ranking scores and answered faster.
+# PyLate ColBERTv2 on six NIST questions with 80% semantic search and 20% BM25.
+# Up to two passages per page. Timings use precomputed vectors and a local answer stub.
+# top_k | MRR@3  | nDCG@3 | Median warm query time
+#     5 | 66.67% | 60.22% | 21.45 ms
+#    10 | 91.67% | 87.40% | 21.21 ms  <-- Highest MRR and nDCG on this set
+#    15 | 83.33% | 83.63% | 21.64 ms
+#    20 | 83.33% | 83.63% | 21.34 ms
 DEFAULT_TOP_K = 10
 
 load_dotenv(PROJECT_ROOT / ".env")
