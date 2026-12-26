@@ -185,7 +185,7 @@ class ColBERTRerank(BaseModel):
             documents_embeddings=[[self._vectors[text] for text in texts]],
         )[0]
         return [
-            nodes[hit["id"]].model_copy(update={"score": hit["score"]})
+            nodes[int(hit["id"])].model_copy(update={"score": hit["score"]})
             for hit in ranked[:self.top_n]
         ]
 
