@@ -34,6 +34,7 @@ class ChatResponse(BaseModel):
 class EvaluationRequest(BaseModel):
     reranker: bool = True
     live: bool = False
+    benchmark: Literal["quick", "full"] = "quick"
 
 
 def load_pipeline():
@@ -93,7 +94,9 @@ def chat(body: ChatRequest, request: Request):
 @app.post("/evaluations")
 def run_evaluation(body: EvaluationRequest, request: Request):
     # The evaluator instruments the pipeline, so run it outside the chat process.
-    command = [sys.executable, "-B", "-m", "RAG.eval"]
+    if body.live and body.benchmark == "full":
+        raise HTTPException(status_code=422, detail="Use python -m RAG.eval --benchmark full --live for all 150 live checks.")
+    command = [sys.executable, "-B", "-m", "RAG.eval", "--benchmark", body.benchmark]
     if not body.reranker:
         command.append("--skip-reranker")
     if body.live:

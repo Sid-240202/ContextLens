@@ -8,7 +8,7 @@ system_prompt = (
 
 user_prompt = "Context:\n{context}\n\nQuestion:\n{question}"
 
-# Evaluation questions. Keep their expected pages and answers in sync in eval.py.
+# Evaluation questions. Keep these six examples in sync with evaluation_questions.json.
 GOVERN_5_1_QUESTION = "What does GOVERN 5.1 require?"
 MEASURE_2_6_QUESTION = "What does MEASURE 2.6 address?"
 MANAGE_4_1_QUESTION = "What does MANAGE 4.1 recommend?"

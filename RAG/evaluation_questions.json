@@ -1,0 +1,1980 @@
+[
+  {
+    "id": "NIST-001",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "What does GOVERN 5.1 require?",
+    "pages": [
+      "24"
+    ],
+    "reference": "Establish policies and practices to collect, consider, prioritize and integrate feedback from outside the development or deployment team about individual and societal AI impacts.",
+    "evidence": [
+      "GOVERN 5.1:"
+    ]
+  },
+  {
+    "id": "NIST-002",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "What does MEASURE 2.6 address?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Regularly evaluate safety risks, demonstrate safe operation within risk tolerance and safe failure beyond knowledge limits. Track reliability, robustness, monitoring and failure response times.",
+    "evidence": [
+      "MEASURE 2.6:"
+    ]
+  },
+  {
+    "id": "NIST-003",
+    "category": "MANAGE",
+    "group": "exact",
+    "question": "What does MANAGE 4.1 recommend?",
+    "pages": [
+      "33"
+    ],
+    "reference": "Implement post-deployment monitoring for user and stakeholder feedback, appeals, overrides, decommissioning, incident response, recovery and change management.",
+    "evidence": [
+      "MANAGE 4.1:"
+    ]
+  },
+  {
+    "id": "NIST-004",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "How should an organization gather and act on outside feedback about AI harms?",
+    "pages": [
+      "24"
+    ],
+    "reference": "Establish policies and practices to collect, consider, prioritize and integrate feedback from outside the development or deployment team about individual and societal AI impacts.",
+    "evidence": [
+      "GOVERN 5.1:"
+    ]
+  },
+  {
+    "id": "NIST-005",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "How should organizations describe the business setting and intended purpose for an AI system?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Document the business context, intended purposes and beneficial uses, deployment settings, target users, applicable laws, expectations, potential impacts and assumptions.",
+    "evidence": [
+      "MAP 1.1:"
+    ]
+  },
+  {
+    "id": "NIST-006",
+    "category": "Foundations",
+    "group": "paraphrase",
+    "question": "What are the four main activities in the framework for managing AI risks?",
+    "pages": [
+      "ii",
+      "20"
+    ],
+    "reference": "The four functions are Govern, Map, Measure and Manage.",
+    "evidence": [
+      "govern, map",
+      "four functions"
+    ]
+  },
+  {
+    "id": "NIST-007",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "What outputs can an AI system generate under the AI RMF definition?",
+    "pages": [
+      "1"
+    ],
+    "reference": "Predictions, recommendations or decisions that influence real or virtual environments.",
+    "evidence": [
+      "predictions"
+    ]
+  },
+  {
+    "id": "NIST-008",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "How does the executive summary classify AI risks by duration and reach?",
+    "pages": [
+      "1"
+    ],
+    "reference": "They may be long or short term and systemic or localised.",
+    "evidence": [
+      "systemic"
+    ]
+  },
+  {
+    "id": "NIST-009",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "Which US legislation directed development of the AI RMF?",
+    "pages": [
+      "2"
+    ],
+    "reference": "The National Artificial Intelligence Initiative Act of 2020.",
+    "evidence": [
+      "initiative act"
+    ]
+  },
+  {
+    "id": "NIST-010",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "How does the framework define sustainability across generations?",
+    "pages": [
+      "2"
+    ],
+    "reference": "Meet present needs without compromising future generations' ability to meet theirs.",
+    "evidence": [
+      "future generations"
+    ]
+  },
+  {
+    "id": "NIST-011",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "What does ISO 26000 associate with social responsibility?",
+    "pages": [
+      "2"
+    ],
+    "reference": "Responsibility for social and environmental impacts through transparent, ethical behaviour.",
+    "evidence": [
+      "26000"
+    ]
+  },
+  {
+    "id": "NIST-012",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "Where does NIST provide the AI RMF Playbook?",
+    "pages": [
+      "3"
+    ],
+    "reference": "Through the NIST AI RMF website.",
+    "evidence": [
+      "playbook"
+    ]
+  },
+  {
+    "id": "NIST-013",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "Which two quantities make up risk in Section 1.1?",
+    "pages": [
+      "4"
+    ],
+    "reference": "The probability of an event and the magnitude of its consequences.",
+    "evidence": [
+      "probability"
+    ]
+  },
+  {
+    "id": "NIST-014",
+    "category": "Foundations",
+    "group": "exact",
+    "question": "How does ISO 31000 define risk management?",
+    "pages": [
+      "4"
+    ],
+    "reference": "Coordinated activities to direct and control an organisation regarding risk.",
+    "evidence": [
+      "coordinated activities"
+    ]
+  },
+  {
+    "id": "NIST-015",
+    "category": "Foundations",
+    "group": "paraphrase",
+    "question": "Why might a deployed model become less dependable as its training data changes?",
+    "pages": [
+      "1"
+    ],
+    "reference": "Unexpected data changes can alter behaviour and trustworthiness in hard-to-understand ways.",
+    "evidence": [
+      "change over time"
+    ]
+  },
+  {
+    "id": "NIST-016",
+    "category": "Foundations",
+    "group": "paraphrase",
+    "question": "What gains can AI offer society, and how should teams approach those gains alongside possible harms?",
+    "pages": [
+      "1",
+      "4"
+    ],
+    "reference": "AI can support inclusive growth and science. Teams should maximise positive impacts while reducing anticipated harm.",
+    "evidence": [
+      "inclusive economic",
+      "maximize positive"
+    ]
+  },
+  {
+    "id": "NIST-017",
+    "category": "Foundations",
+    "group": "paraphrase",
+    "question": "Can a small charity use this guidance even if its work falls outside a particular industry standard?",
+    "pages": [
+      "2"
+    ],
+    "reference": "Yes. The voluntary framework is flexible across sectors, use cases and organisation sizes.",
+    "evidence": [
+      "voluntary"
+    ]
+  },
+  {
+    "id": "NIST-018",
+    "category": "Foundations",
+    "group": "paraphrase",
+    "question": "How did people outside NIST help shape the first release?",
+    "pages": [
+      "3"
+    ],
+    "reference": "Through public comments, workshops, information requests, forums and small group discussions.",
+    "evidence": [
+      "workshops"
+    ]
+  },
+  {
+    "id": "NIST-019",
+    "category": "Foundations",
+    "group": "paraphrase",
+    "question": "Who beyond individual users can experience harm from an automated decision?",
+    "pages": [
+      "4"
+    ],
+    "reference": "Groups, communities, organisations, society and the environment can experience harm.",
+    "evidence": [
+      "communities"
+    ]
+  },
+  {
+    "id": "NIST-020",
+    "category": "Foundations",
+    "group": "paraphrase",
+    "question": "Must an organisation complete the suggested actions in a fixed order?",
+    "pages": [
+      "20"
+    ],
+    "reference": "No. They describe possible actions and outcomes without imposing a checklist or sequence.",
+    "evidence": [
+      "checklist"
+    ]
+  },
+  {
+    "id": "NIST-021",
+    "category": "Risk assessment",
+    "group": "exact",
+    "question": "What can a failure to measure AI risk tell us about its severity?",
+    "pages": [
+      "5"
+    ],
+    "reference": "Inability to measure risk alone indicates neither high nor low severity.",
+    "evidence": [
+      "either a high"
+    ]
+  },
+  {
+    "id": "NIST-022",
+    "category": "Risk assessment",
+    "group": "exact",
+    "question": "Why might third-party risk metrics be hard for deployers to use?",
+    "pages": [
+      "5"
+    ],
+    "reference": "Developer and deployer methods may differ and the developer may withhold the methodology.",
+    "evidence": [
+      "may not align"
+    ]
+  },
+  {
+    "id": "NIST-023",
+    "category": "Risk assessment",
+    "group": "exact",
+    "question": "What problem does the lack of reliable metrics create for AI risk measurement?",
+    "pages": [
+      "6"
+    ],
+    "reference": "There is limited consensus on robust, verifiable methods and their applicability across uses.",
+    "evidence": [
+      "consensus"
+    ]
+  },
+  {
+    "id": "NIST-024",
+    "category": "Risk assessment",
+    "group": "exact",
+    "question": "How can impact assessments assist AI actors?",
+    "pages": [
+      "6"
+    ],
+    "reference": "They help actors understand possible harms in particular contexts.",
+    "evidence": [
+      "impact assessment"
+    ]
+  },
+  {
+    "id": "NIST-025",
+    "category": "Risk assessment",
+    "group": "exact",
+    "question": "How does the AI RMF define risk tolerance?",
+    "pages": [
+      "7"
+    ],
+    "reference": "An actor's readiness to accept risk to achieve objectives.",
+    "evidence": [
+      "readiness"
+    ]
+  },
+  {
+    "id": "NIST-026",
+    "category": "Risk assessment",
+    "group": "exact",
+    "question": "What does residual risk mean after risk treatment?",
+    "pages": [
+      "8"
+    ],
+    "reference": "The risk remaining after treatment.",
+    "evidence": [
+      "residual risk"
+    ]
+  },
+  {
+    "id": "NIST-027",
+    "category": "Risk assessment",
+    "group": "exact",
+    "question": "How does risk prioritisation change for systems trained on personally identifiable information?",
+    "pages": [
+      "8"
+    ],
+    "reference": "Large sensitive datasets may warrant higher initial priority.",
+    "evidence": [
+      "personally identifiable"
+    ]
+  },
+  {
+    "id": "NIST-028",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "Why might a vendor's early safety estimate differ from a customer's later assessment?",
+    "pages": [
+      "5",
+      "6"
+    ],
+    "reference": "Methods can differ between organisations and latent risks may emerge as the system evolves.",
+    "evidence": [
+      "methodologies",
+      "latent"
+    ]
+  },
+  {
+    "id": "NIST-029",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "Why should evaluators look beyond the people directly using an application?",
+    "pages": [
+      "6"
+    ],
+    "reference": "Other communities or subgroups may suffer different harms without using it directly.",
+    "evidence": [
+      "direct users"
+    ]
+  },
+  {
+    "id": "NIST-030",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "How might a team improve its reported numbers while missing real harm?",
+    "pages": [
+      "6"
+    ],
+    "reference": "Measures can be gamed, oversimplified or reflect institutional factors unrelated to harm.",
+    "evidence": [
+      "gamed"
+    ]
+  },
+  {
+    "id": "NIST-031",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "Who decides how much danger is acceptable for a specific use case?",
+    "pages": [
+      "7"
+    ],
+    "reference": "The relevant actors and organisations apply contextual judgement informed by legal requirements and norms.",
+    "evidence": [
+      "does not prescribe"
+    ]
+  },
+  {
+    "id": "NIST-032",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "How should changing social norms and downstream effects influence a periodic review?",
+    "pages": [
+      "7",
+      "8"
+    ],
+    "reference": "Revisit acceptable risk as norms evolve and regularly reassess priorities even for automated systems.",
+    "evidence": [
+      "norms evolve",
+      "downstream"
+    ]
+  },
+  {
+    "id": "NIST-033",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "What should a team do when deployment is already causing severe harm?",
+    "pages": [
+      "8"
+    ],
+    "reference": "Safely cease development and deployment until risks are sufficiently managed.",
+    "evidence": [
+      "cease"
+    ]
+  },
+  {
+    "id": "NIST-034",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "Which projects may warrant less initial scrutiny because of their inputs and audience?",
+    "pages": [
+      "8"
+    ],
+    "reference": "Systems interacting only with other machines and trained on non-sensitive data may be lower priority.",
+    "evidence": [
+      "computational systems"
+    ]
+  },
+  {
+    "id": "NIST-035",
+    "category": "Risk assessment",
+    "group": "paraphrase",
+    "question": "Why might adopting a written framework alone fail to improve company behaviour?",
+    "pages": [
+      "9"
+    ],
+    "reference": "Effective practice needs leadership commitment, accountability, incentives and sometimes cultural change.",
+    "evidence": [
+      "incentive structures"
+    ]
+  },
+  {
+    "id": "NIST-036",
+    "category": "AI actors",
+    "group": "exact",
+    "question": "What does the acronym TEVV stand for in the lifecycle discussion?",
+    "pages": [
+      "9"
+    ],
+    "reference": "Test, evaluation, verification and validation.",
+    "evidence": [
+      "verification"
+    ]
+  },
+  {
+    "id": "NIST-037",
+    "category": "AI actors",
+    "group": "exact",
+    "question": "How many socio-technical dimensions does the OECD classification identify?",
+    "pages": [
+      "9"
+    ],
+    "reference": "Five dimensions.",
+    "evidence": [
+      "five key"
+    ]
+  },
+  {
+    "id": "NIST-038",
+    "category": "AI actors",
+    "group": "exact",
+    "question": "What do the inner and outer circles of Figure 2 represent?",
+    "pages": [
+      "10"
+    ],
+    "reference": "The inner circles depict key system dimensions and the outer circle shows lifecycle stages.",
+    "evidence": [
+      "inner circles"
+    ]
+  },
+  {
+    "id": "NIST-039",
+    "category": "AI actors",
+    "group": "exact",
+    "question": "When should Plan and Design risk management efforts begin and end?",
+    "pages": [
+      "10"
+    ],
+    "reference": "Start at planning and design and continue throughout the system lifecycle.",
+    "evidence": [
+      "plan and design"
+    ]
+  },
+  {
+    "id": "NIST-040",
+    "category": "AI actors",
+    "group": "exact",
+    "question": "Which AI Model roles does Figure 3 recommend separating?",
+    "pages": [
+      "11"
+    ],
+    "reference": "Separate people building and using models from those verifying and validating them.",
+    "evidence": [
+      "separated"
+    ]
+  },
+  {
+    "id": "NIST-041",
+    "category": "AI actors",
+    "group": "paraphrase",
+    "question": "Why might a small organisation struggle differently from a large one when applying this guidance?",
+    "pages": [
+      "9"
+    ],
+    "reference": "They may have different resources and capabilities.",
+    "evidence": [
+      "capabilities"
+    ]
+  },
+  {
+    "id": "NIST-042",
+    "category": "AI actors",
+    "group": "paraphrase",
+    "question": "Which kinds of team diversity help uncover unspoken assumptions, and why?",
+    "pages": [
+      "9",
+      "10"
+    ],
+    "reference": "Different disciplines, demographics and experience encourage people to share assumptions and surface risks.",
+    "evidence": [
+      "demographically",
+      "implicit"
+    ]
+  },
+  {
+    "id": "NIST-043",
+    "category": "AI actors",
+    "group": "paraphrase",
+    "question": "What boundaries can community representatives help set for a system?",
+    "pages": [
+      "10"
+    ],
+    "reference": "Technical, societal, legal and ethical limits on operation.",
+    "evidence": [
+      "boundaries"
+    ]
+  },
+  {
+    "id": "NIST-044",
+    "category": "AI actors",
+    "group": "paraphrase",
+    "question": "What competing public priorities might external participants help balance?",
+    "pages": [
+      "10"
+    ],
+    "reference": "Civil liberties, equity, environmental concerns and economic interests.",
+    "evidence": [
+      "civil liberties"
+    ]
+  },
+  {
+    "id": "NIST-045",
+    "category": "AI actors",
+    "group": "paraphrase",
+    "question": "Where can a reviewer find a detailed explanation of the jobs in the lifecycle diagram?",
+    "pages": [
+      "11"
+    ],
+    "reference": "Appendix A describes the actor tasks, including testing and validation.",
+    "evidence": [
+      "appendix a"
+    ]
+  },
+  {
+    "id": "NIST-046",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "Which characteristic forms the base of Figure 4?",
+    "pages": [
+      "12"
+    ],
+    "reference": "Validity and reliability form the foundation of trustworthiness.",
+    "evidence": [
+      "necessary condition"
+    ]
+  },
+  {
+    "id": "NIST-047",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "Why is Accountable and Transparent drawn vertically in Figure 4?",
+    "pages": [
+      "12"
+    ],
+    "reference": "It applies to all other trustworthiness characteristics.",
+    "evidence": [
+      "vertical box"
+    ]
+  },
+  {
+    "id": "NIST-048",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "How can subject matter experts align TEVV with deployment conditions?",
+    "pages": [
+      "13"
+    ],
+    "reference": "Review results and work with product and deployment teams to align test parameters with requirements.",
+    "evidence": [
+      "subject matter"
+    ]
+  },
+  {
+    "id": "NIST-049",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "How does ISO/IEC TS 5723 define accuracy?",
+    "pages": [
+      "14"
+    ],
+    "reference": "Closeness to true values or values accepted as true.",
+    "evidence": [
+      "closeness"
+    ]
+  },
+  {
+    "id": "NIST-050",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "What does robustness mean when operating circumstances change?",
+    "pages": [
+      "14"
+    ],
+    "reference": "The system maintains performance across varied conditions.",
+    "evidence": [
+      "maintain its level"
+    ]
+  },
+  {
+    "id": "NIST-051",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "Which three properties do security protections maintain?",
+    "pages": [
+      "15"
+    ],
+    "reference": "Confidentiality, integrity and availability.",
+    "evidence": [
+      "confidentiality"
+    ]
+  },
+  {
+    "id": "NIST-052",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "How does resilience address unavoidable loss of functionality?",
+    "pages": [
+      "15"
+    ],
+    "reference": "A resilient system degrades gracefully and safely when necessary.",
+    "evidence": [
+      "gracefully"
+    ]
+  },
+  {
+    "id": "NIST-053",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "How can training data provenance improve accountability?",
+    "pages": [
+      "16"
+    ],
+    "reference": "It helps trace decisions to particular subsets of training data.",
+    "evidence": [
+      "provenance"
+    ]
+  },
+  {
+    "id": "NIST-054",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "Which distinct questions do transparency, explainability and interpretability address?",
+    "pages": [
+      "17"
+    ],
+    "reference": "What happened, how the decision was made and why it matters in context, respectively.",
+    "evidence": [
+      "what happened"
+    ]
+  },
+  {
+    "id": "NIST-055",
+    "category": "Trustworthiness",
+    "group": "exact",
+    "question": "What are NIST's three major categories of AI bias?",
+    "pages": [
+      "18"
+    ],
+    "reference": "Systemic, computational and statistical, and human-cognitive bias.",
+    "evidence": [
+      "three major"
+    ]
+  },
+  {
+    "id": "NIST-056",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "How should a team decide between conflicting qualities when a numerical comparison shows a trade-off?",
+    "pages": [
+      "12",
+      "13"
+    ],
+    "reference": "Balance characteristics for the use case and justify choices transparently using the values at stake.",
+    "evidence": [
+      "balancing",
+      "justifiable"
+    ]
+  },
+  {
+    "id": "NIST-057",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "What information should accompany a published performance figure?",
+    "pages": [
+      "14"
+    ],
+    "reference": "Document realistic, representative test sets and details of the test method.",
+    "evidence": [
+      "realistic test sets"
+    ]
+  },
+  {
+    "id": "NIST-058",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "If an unexpected operating environment causes errors, what should designers aim for and how can operators intervene?",
+    "pages": [
+      "14",
+      "15"
+    ],
+    "reference": "Minimise potential harm and provide monitoring, shutdown, modification or human intervention.",
+    "evidence": [
+      "unexpected setting",
+      "shut down"
+    ]
+  },
+  {
+    "id": "NIST-059",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "Which established fields can guide teams learning how to prevent dangerous failures?",
+    "pages": [
+      "15"
+    ],
+    "reference": "Transportation and healthcare offer relevant safety guidance.",
+    "evidence": [
+      "transportation"
+    ]
+  },
+  {
+    "id": "NIST-060",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "Does making a system easier to inspect guarantee equitable or correct results?",
+    "pages": [
+      "16"
+    ],
+    "reference": "No. Visibility helps assessment but cannot establish accuracy, fairness, privacy or security by itself.",
+    "evidence": [
+      "opaque system"
+    ]
+  },
+  {
+    "id": "NIST-061",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "How should teams adapt oversight when a mistake could cost someone their liberty?",
+    "pages": [
+      "16"
+    ],
+    "reference": "Proactively strengthen transparency and accountability in proportion to potential harm.",
+    "evidence": [
+      "life and liberty"
+    ]
+  },
+  {
+    "id": "NIST-062",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "What human interests should designers protect when deciding how much to observe users?",
+    "pages": [
+      "17"
+    ],
+    "reference": "Safeguard autonomy, identity and dignity, including control over disclosure.",
+    "evidence": [
+      "autonomy"
+    ]
+  },
+  {
+    "id": "NIST-063",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "How could a model produce skewed predictions even without discriminatory intent?",
+    "pages": [
+      "18"
+    ],
+    "reference": "A non-representative sample can introduce systematic statistical errors without intentional prejudice.",
+    "evidence": [
+      "non-representative"
+    ]
+  },
+  {
+    "id": "NIST-064",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "Why might automating decisions spread existing inequities more widely?",
+    "pages": [
+      "18"
+    ],
+    "reference": "Automation can accelerate and scale biases, amplifying harm across communities.",
+    "evidence": [
+      "speed and scale"
+    ]
+  },
+  {
+    "id": "NIST-065",
+    "category": "Trustworthiness",
+    "group": "paraphrase",
+    "question": "How should a team check whether adopting the framework has improved its operations?",
+    "pages": [
+      "19"
+    ],
+    "reference": "Periodically examine policies, processes, implementation plans, measurements and outcomes for improved risk management.",
+    "evidence": [
+      "periodically evaluate"
+    ]
+  },
+  {
+    "id": "NIST-066",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "What link does GOVERN establish between technical design and organisational priorities?",
+    "pages": [
+      "21"
+    ],
+    "reference": "It connects design and development to organisational principles, policies and strategic priorities.",
+    "evidence": [
+      "strategic priorities"
+    ]
+  },
+  {
+    "id": "NIST-067",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "What must organisations do about legal requirements in GOVERN 1.1?",
+    "pages": [
+      "22"
+    ],
+    "reference": "Understand, manage and document applicable AI laws and regulations.",
+    "evidence": [
+      "GOVERN 1.1:"
+    ]
+  },
+  {
+    "id": "NIST-068",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "Where should trustworthy AI characteristics appear under GOVERN 1.2?",
+    "pages": [
+      "22"
+    ],
+    "reference": "In internal policies, processes, procedures and practices.",
+    "evidence": [
+      "GOVERN 1.2:"
+    ]
+  },
+  {
+    "id": "NIST-069",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "How does GOVERN 1.3 determine the level of risk management activity?",
+    "pages": [
+      "22"
+    ],
+    "reference": "Use the organisation's risk tolerance to decide the effort required.",
+    "evidence": [
+      "GOVERN 1.3:"
+    ]
+  },
+  {
+    "id": "NIST-070",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "What planning does GOVERN 1.5 call for around periodic reviews?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Plan ongoing monitoring and reviews, assign responsibilities and decide review frequency.",
+    "evidence": [
+      "GOVERN 1.5:"
+    ]
+  },
+  {
+    "id": "NIST-071",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "How should the AI inventory in GOVERN 1.6 be resourced?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Allocate resources according to organisational risk priorities.",
+    "evidence": [
+      "GOVERN 1.6:"
+    ]
+  },
+  {
+    "id": "NIST-072",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "Who owns development and deployment risk decisions under GOVERN 2.3?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Executive leadership takes responsibility.",
+    "evidence": [
+      "GOVERN 2.3:"
+    ]
+  },
+  {
+    "id": "NIST-073",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "What distinction should GOVERN 3.2 policies make?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Distinguish duties in human-AI arrangements from responsibilities for oversight.",
+    "evidence": [
+      "GOVERN 3.2:"
+    ]
+  },
+  {
+    "id": "NIST-074",
+    "category": "GOVERN",
+    "group": "exact",
+    "question": "What rights are highlighted by GOVERN 6.1 for third-party entities?",
+    "pages": [
+      "24"
+    ],
+    "reference": "Policies should address possible infringement of intellectual property and other rights.",
+    "evidence": [
+      "GOVERN 6.1:"
+    ]
+  },
+  {
+    "id": "NIST-075",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "How can a company turn its priorities into transparent controls and make clear who communicates concerns?",
+    "pages": [
+      "22",
+      "23"
+    ],
+    "reference": "Base controls on risk priorities and document roles and communication channels for teams.",
+    "evidence": [
+      "GOVERN 1.4:",
+      "GOVERN 2.1:"
+    ]
+  },
+  {
+    "id": "NIST-076",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "What precautions should a company take when retiring an AI tool?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Plan a safe phase-out that avoids raising risks or undermining organisational trustworthiness.",
+    "evidence": [
+      "GOVERN 1.7:"
+    ]
+  },
+  {
+    "id": "NIST-077",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "Who besides employees should learn the organisation's risk procedures and why?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Partners also need training to perform duties consistently with policies and agreements.",
+    "evidence": [
+      "GOVERN 2.2:"
+    ]
+  },
+  {
+    "id": "NIST-078",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "What mix of perspectives should inform decisions about assessing and treating AI risks?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Include people with varied demographics, disciplines, experience, backgrounds and expertise.",
+    "evidence": [
+      "GOVERN 3.1:"
+    ]
+  },
+  {
+    "id": "NIST-079",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "Which attitudes should a company encourage to reduce harm throughout development and use?",
+    "pages": [
+      "23"
+    ],
+    "reference": "Encourage critical thinking and a safety-first mindset.",
+    "evidence": [
+      "GOVERN 4.1:"
+    ]
+  },
+  {
+    "id": "NIST-080",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "What should teams do with information about possible impacts of the technologies they build or use?",
+    "pages": [
+      "24"
+    ],
+    "reference": "Record risks and potential impacts and communicate those impacts more broadly.",
+    "evidence": [
+      "GOVERN 4.2:"
+    ]
+  },
+  {
+    "id": "NIST-081",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "Which practices should an organisation support so people can spot incidents and learn from them?",
+    "pages": [
+      "24"
+    ],
+    "reference": "Enable testing, incident identification and information sharing.",
+    "evidence": [
+      "GOVERN 4.3:"
+    ]
+  },
+  {
+    "id": "NIST-082",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "How should teams use outside suggestions once they have reviewed and resolved them?",
+    "pages": [
+      "24"
+    ],
+    "reference": "Regularly incorporate adjudicated feedback into design and implementation.",
+    "evidence": [
+      "GOVERN 5.2:"
+    ]
+  },
+  {
+    "id": "NIST-083",
+    "category": "GOVERN",
+    "group": "paraphrase",
+    "question": "How should a business prepare for a critical supplier's dataset or AI service failing?",
+    "pages": [
+      "24"
+    ],
+    "reference": "Establish contingency processes for failures or incidents in high-risk third-party data or systems.",
+    "evidence": [
+      "GOVERN 6.2:"
+    ]
+  },
+  {
+    "id": "NIST-084",
+    "category": "MAP",
+    "group": "exact",
+    "question": "Which two functions build on the outcomes of MAP?",
+    "pages": [
+      "25"
+    ],
+    "reference": "MEASURE and MANAGE depend on mapping outcomes.",
+    "evidence": [
+      "basis for"
+    ]
+  },
+  {
+    "id": "NIST-085",
+    "category": "MAP",
+    "group": "exact",
+    "question": "Whose participation should MAP 1.2 document when establishing context?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Interdisciplinary actors with demographic diversity and broad domain and user experience expertise.",
+    "evidence": [
+      "MAP 1.2:"
+    ]
+  },
+  {
+    "id": "NIST-086",
+    "category": "MAP",
+    "group": "exact",
+    "question": "What organisational information belongs in MAP 1.3?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Document the mission and relevant goals for AI technology.",
+    "evidence": [
+      "MAP 1.3:"
+    ]
+  },
+  {
+    "id": "NIST-087",
+    "category": "MAP",
+    "group": "exact",
+    "question": "When assessing an existing system, what should MAP 1.4 revisit?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Re-evaluate the business value or business use context.",
+    "evidence": [
+      "MAP 1.4:"
+    ]
+  },
+  {
+    "id": "NIST-088",
+    "category": "MAP",
+    "group": "exact",
+    "question": "What does MAP 1.5 ask organisations to record?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Determine and document organisational risk tolerances.",
+    "evidence": [
+      "MAP 1.5:"
+    ]
+  },
+  {
+    "id": "NIST-089",
+    "category": "MAP",
+    "group": "exact",
+    "question": "What examples of task methods are given in MAP 2.1?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Classifiers, generative models and recommenders.",
+    "evidence": [
+      "MAP 2.1:"
+    ]
+  },
+  {
+    "id": "NIST-090",
+    "category": "MAP",
+    "group": "exact",
+    "question": "Which data selection factors does MAP 2.3 highlight for TEVV?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Consider availability, representativeness and suitability of the data.",
+    "evidence": [
+      "MAP 2.3:"
+    ]
+  },
+  {
+    "id": "NIST-091",
+    "category": "MAP",
+    "group": "exact",
+    "question": "How is targeted application scope established in MAP 3.3?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Use capabilities, context and system classification to specify and document scope.",
+    "evidence": [
+      "MAP 3.3:"
+    ]
+  },
+  {
+    "id": "NIST-092",
+    "category": "MAP",
+    "group": "exact",
+    "question": "What should MAP 4.2 record for third-party AI technologies?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Identify and document internal risk controls for system components, including third-party technology.",
+    "evidence": [
+      "MAP 4.2:"
+    ]
+  },
+  {
+    "id": "NIST-093",
+    "category": "MAP",
+    "group": "exact",
+    "question": "Which impacts should ongoing engagement under MAP 5.2 capture?",
+    "pages": [
+      "28"
+    ],
+    "reference": "Capture and integrate feedback on positive, negative and unexpected effects.",
+    "evidence": [
+      "MAP 5.2:"
+    ]
+  },
+  {
+    "id": "NIST-094",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "How can studying context help a team before it even decides to build a model?",
+    "pages": [
+      "25"
+    ],
+    "reference": "It informs the initial decision about whether AI is appropriate or needed.",
+    "evidence": [
+      "need for an ai solution"
+    ]
+  },
+  {
+    "id": "NIST-095",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "How should a design team gather constraints such as respecting users' privacy?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Elicit requirements from relevant actors, ensure understanding and consider social and technical implications.",
+    "evidence": [
+      "MAP 1.6:"
+    ]
+  },
+  {
+    "id": "NIST-096",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "What should a handbook tell staff about where a model's knowledge ends?",
+    "pages": [
+      "26"
+    ],
+    "reference": "Explain knowledge limits and how people can use and oversee the output to inform decisions.",
+    "evidence": [
+      "MAP 2.2:"
+    ]
+  },
+  {
+    "id": "NIST-097",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "How can planners make anticipated advantages of a new feature explicit?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Examine and document potential benefits of intended functionality and performance.",
+    "evidence": [
+      "MAP 3.1:"
+    ]
+  },
+  {
+    "id": "NIST-098",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "Should an error analysis count losses that have no price tag?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Yes. Document monetary and non-monetary costs of possible or actual errors against risk tolerance.",
+    "evidence": [
+      "MAP 3.2:"
+    ]
+  },
+  {
+    "id": "NIST-099",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "How should teams establish whether people running a model have the right qualifications?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Define, assess and record proficiency processes and relevant technical standards and certifications.",
+    "evidence": [
+      "MAP 3.4:"
+    ]
+  },
+  {
+    "id": "NIST-100",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "How should teams demonstrate that people supervise the application in line with company policy?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Define, assess and document oversight procedures consistent with governance policies.",
+    "evidence": [
+      "MAP 3.5:"
+    ]
+  },
+  {
+    "id": "NIST-101",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "What should be investigated when integrating a vendor's software or data into a new product?",
+    "pages": [
+      "27"
+    ],
+    "reference": "Map and document technical and legal risks, including infringement of third-party rights.",
+    "evidence": [
+      "MAP 4.1:"
+    ]
+  },
+  {
+    "id": "NIST-102",
+    "category": "MAP",
+    "group": "paraphrase",
+    "question": "How could an impact review use historical incidents and keep learning after the first estimate?",
+    "pages": [
+      "27",
+      "28"
+    ],
+    "reference": "Use past deployments and public incidents to assess likelihood and severity. Assign people and procedures for ongoing feedback.",
+    "evidence": [
+      "MAP 5.1:",
+      "MAP 5.2:"
+    ]
+  },
+  {
+    "id": "NIST-103",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "Which risks should MEASURE 1.1 address first?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Select methods for the most significant risks identified during mapping first.",
+    "evidence": [
+      "MEASURE 1.1:"
+    ]
+  },
+  {
+    "id": "NIST-104",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "Under MEASURE 1.3, how can internal reviewers provide independence?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Include internal experts who did not directly develop the system, or independent assessors.",
+    "evidence": [
+      "MEASURE 1.3:"
+    ]
+  },
+  {
+    "id": "NIST-105",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "What TEVV records does MEASURE 2.1 call for?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Document test sets, metrics and details of testing tools.",
+    "evidence": [
+      "MEASURE 2.1:"
+    ]
+  },
+  {
+    "id": "NIST-106",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "What conditions apply to human subjects in MEASURE 2.2?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Meet applicable protection requirements and represent the relevant population.",
+    "evidence": [
+      "MEASURE 2.2:"
+    ]
+  },
+  {
+    "id": "NIST-107",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "Which limits on generalisability must MEASURE 2.5 document?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Document limits on performance beyond development conditions while demonstrating validity and reliability.",
+    "evidence": [
+      "MEASURE 2.5:"
+    ]
+  },
+  {
+    "id": "NIST-108",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "Which two properties are evaluated together in MEASURE 2.7?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Evaluate and document security and resilience.",
+    "evidence": [
+      "MEASURE 2.7:"
+    ]
+  },
+  {
+    "id": "NIST-109",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "Which activities fall within the sustainability assessment in MEASURE 2.12?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Assess and document environmental impacts of model training and management.",
+    "evidence": [
+      "MEASURE 2.12:"
+    ]
+  },
+  {
+    "id": "NIST-110",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "What should MEASURE 2.13 establish about TEVV itself?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Evaluate and record whether the testing metrics and processes are effective.",
+    "evidence": [
+      "MEASURE 2.13:"
+    ]
+  },
+  {
+    "id": "NIST-111",
+    "category": "MEASURE",
+    "group": "exact",
+    "question": "How does MEASURE 3.3 incorporate appeals into evaluation?",
+    "pages": [
+      "31"
+    ],
+    "reference": "Establish channels for users and affected communities to report issues and appeal outcomes, and integrate them into metrics.",
+    "evidence": [
+      "MEASURE 3.3:"
+    ]
+  },
+  {
+    "id": "NIST-112",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "How should teams keep their indicators and safeguards relevant as reports of harm arrive?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Regularly reassess and update the suitability of metrics and effectiveness of controls using reports of errors and impacts.",
+    "evidence": [
+      "MEASURE 1.2:"
+    ]
+  },
+  {
+    "id": "NIST-113",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "Where should a team demonstrate that its performance targets hold before release?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Use conditions similar to deployment, document the measures and allow qualitative or quantitative assessment.",
+    "evidence": [
+      "MEASURE 2.3:"
+    ]
+  },
+  {
+    "id": "NIST-114",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "Once the product goes live, what behaviour should operations staff watch?",
+    "pages": [
+      "29"
+    ],
+    "reference": "Monitor the system and component functionality and behaviour identified during mapping.",
+    "evidence": [
+      "MEASURE 2.4:"
+    ]
+  },
+  {
+    "id": "NIST-115",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "How should a reviewer handle risks linked to openness and responsibility for decisions?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Examine and document the transparency and accountability risks identified during mapping.",
+    "evidence": [
+      "MEASURE 2.8:"
+    ]
+  },
+  {
+    "id": "NIST-116",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "Why interpret model outputs in the circumstances where people use them?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Contextual interpretation alongside explanation, validation and documentation informs responsible use and governance.",
+    "evidence": [
+      "MEASURE 2.9:"
+    ]
+  },
+  {
+    "id": "NIST-117",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "What should an assessment team do with identified concerns about personal information?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Examine and document the privacy risks identified during mapping.",
+    "evidence": [
+      "MEASURE 2.10:"
+    ]
+  },
+  {
+    "id": "NIST-118",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "What record should a team keep after checking for unfair outcomes?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Document results of the fairness and bias evaluation.",
+    "evidence": [
+      "MEASURE 2.11:"
+    ]
+  },
+  {
+    "id": "NIST-119",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "How can differences between intended and observed behaviour help identify emerging threats?",
+    "pages": [
+      "30"
+    ],
+    "reference": "Use both kinds of performance in regular tracking of existing, unexpected and emerging risks with assigned staff and documentation.",
+    "evidence": [
+      "MEASURE 3.1:"
+    ]
+  },
+  {
+    "id": "NIST-120",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "If conventional indicators are missing, how can a team explore alternatives suited to real users?",
+    "pages": [
+      "30",
+      "31"
+    ],
+    "reference": "Consider ways to track hard-to-measure risks and consult domain experts and users about approaches suited to deployment.",
+    "evidence": [
+      "MEASURE 3.2:",
+      "MEASURE 4.1:"
+    ]
+  },
+  {
+    "id": "NIST-121",
+    "category": "MEASURE",
+    "group": "paraphrase",
+    "question": "What should reviewers do when field data and community consultations reveal better or worse results?",
+    "pages": [
+      "31"
+    ],
+    "reference": "Identify and document measurable improvements or declines informed by both sources.",
+    "evidence": [
+      "MEASURE 4.3:"
+    ]
+  },
+  {
+    "id": "NIST-122",
+    "category": "MANAGE",
+    "group": "exact",
+    "question": "Who defines how MANAGE allocates resources to mapped and measured risks?",
+    "pages": [
+      "31"
+    ],
+    "reference": "GOVERN defines the approach for regularly allocating resources.",
+    "evidence": [
+      "allocating risk resources"
+    ]
+  },
+  {
+    "id": "NIST-123",
+    "category": "MANAGE",
+    "group": "exact",
+    "question": "What decision does MANAGE 1.1 require before proceeding?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Determine whether the system meets objectives and whether development or deployment should continue.",
+    "evidence": [
+      "MANAGE 1.1:"
+    ]
+  },
+  {
+    "id": "NIST-124",
+    "category": "MANAGE",
+    "group": "exact",
+    "question": "What factors drive treatment priority under MANAGE 1.2?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Impact, likelihood and available resources or methods.",
+    "evidence": [
+      "MANAGE 1.2:"
+    ]
+  },
+  {
+    "id": "NIST-125",
+    "category": "MANAGE",
+    "group": "exact",
+    "question": "Which four response options does MANAGE 1.3 identify?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Mitigate, transfer, avoid or accept the risk.",
+    "evidence": [
+      "MANAGE 1.3:"
+    ]
+  },
+  {
+    "id": "NIST-126",
+    "category": "MANAGE",
+    "group": "exact",
+    "question": "Whose exposure to negative residual risks is documented in MANAGE 1.4?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Downstream acquirers and end users.",
+    "evidence": [
+      "MANAGE 1.4:"
+    ]
+  },
+  {
+    "id": "NIST-127",
+    "category": "MANAGE",
+    "group": "exact",
+    "question": "How does MANAGE 3.2 treat pre-trained models used in development?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Monitor them as part of routine system monitoring and maintenance.",
+    "evidence": [
+      "MANAGE 3.2:"
+    ]
+  },
+  {
+    "id": "NIST-128",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "Why must a deployed product's risk plan be revisited over time?",
+    "pages": [
+      "31"
+    ],
+    "reference": "Methods, circumstances, risks and stakeholder expectations evolve.",
+    "evidence": [
+      "evolve over time"
+    ]
+  },
+  {
+    "id": "NIST-129",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "How do earlier assessments guide spending and the choice of a simpler alternative?",
+    "pages": [
+      "31",
+      "32"
+    ],
+    "reference": "Allocate resources according to assessed priorities and consider viable non-AI approaches to reduce likelihood or harm.",
+    "evidence": [
+      "prioritized risks",
+      "MANAGE 2.1:"
+    ]
+  },
+  {
+    "id": "NIST-130",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "What should operators put in place to preserve benefits once a product is running?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Implement and use mechanisms that sustain the value of deployed systems.",
+    "evidence": [
+      "MANAGE 2.2:"
+    ]
+  },
+  {
+    "id": "NIST-131",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "What should staff do when a previously unknown danger is discovered?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Follow established response and recovery procedures.",
+    "evidence": [
+      "MANAGE 2.3:"
+    ]
+  },
+  {
+    "id": "NIST-132",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "What arrangements are needed to switch off a model that behaves outside its intended use?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Provide mechanisms to override, disengage or deactivate it and assign clear responsibilities.",
+    "evidence": [
+      "MANAGE 2.4:"
+    ]
+  },
+  {
+    "id": "NIST-133",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "How should an organisation keep tabs on the advantages and risks of supplier resources?",
+    "pages": [
+      "32"
+    ],
+    "reference": "Monitor both regularly and apply and document controls.",
+    "evidence": [
+      "MANAGE 3.1:"
+    ]
+  },
+  {
+    "id": "NIST-134",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "How can a team ensure product updates deliver ongoing improvement?",
+    "pages": [
+      "33"
+    ],
+    "reference": "Include measurable improvement activities and regularly involve interested parties.",
+    "evidence": [
+      "MANAGE 4.2:"
+    ]
+  },
+  {
+    "id": "NIST-135",
+    "category": "MANAGE",
+    "group": "paraphrase",
+    "question": "Who should hear about errors and what should be recorded after an incident?",
+    "pages": [
+      "33"
+    ],
+    "reference": "Inform relevant actors including affected communities. Follow and document tracking, response and recovery processes.",
+    "evidence": [
+      "MANAGE 4.3:"
+    ]
+  },
+  {
+    "id": "NIST-136",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "How does a Current Profile differ from a Target Profile?",
+    "pages": [
+      "33"
+    ],
+    "reference": "The former describes actual outcomes and the latter describes outcomes needed to meet goals.",
+    "evidence": [
+      "target profile"
+    ]
+  },
+  {
+    "id": "NIST-137",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "What determines the priority of profile gap mitigation?",
+    "pages": [
+      "33"
+    ],
+    "reference": "User needs and risk management processes.",
+    "evidence": [
+      "gap mitigation"
+    ]
+  },
+  {
+    "id": "NIST-138",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "Which common activities can cross-sectoral profiles cover?",
+    "pages": [
+      "34"
+    ],
+    "reference": "Examples include large language models, cloud services and acquisition.",
+    "evidence": [
+      "cloud-based"
+    ]
+  },
+  {
+    "id": "NIST-139",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "In which lifecycle phases are AI Design tasks performed?",
+    "pages": [
+      "35"
+    ],
+    "reference": "Application Context and Data and Input.",
+    "evidence": [
+      "AI Design tasks"
+    ]
+  },
+  {
+    "id": "NIST-140",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "Which TEVV activities apply specifically to deployment?",
+    "pages": [
+      "36"
+    ],
+    "reference": "Validate production integration, test and recalibrate for integration, user experience and compliance.",
+    "evidence": [
+      "TEVV tasks for deployment"
+    ]
+  },
+  {
+    "id": "NIST-141",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "Which AI governance actors are named in Appendix A?",
+    "pages": [
+      "37"
+    ],
+    "reference": "Organisational management, senior leadership and the board of directors.",
+    "evidence": [
+      "board of directors"
+    ]
+  },
+  {
+    "id": "NIST-142",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "Which benefits of transfer learning are highlighted in Appendix B?",
+    "pages": [
+      "38"
+    ],
+    "reference": "It can advance research and improve accuracy and resilience.",
+    "evidence": [
+      "transfer learning"
+    ]
+  },
+  {
+    "id": "NIST-143",
+    "category": "Profiles and appendices",
+    "group": "exact",
+    "question": "Which NIST frameworks does Appendix B cite for security and privacy guidance?",
+    "pages": [
+      "39"
+    ],
+    "reference": "The Cybersecurity, Privacy and Risk Management Frameworks.",
+    "evidence": [
+      "privacy framework"
+    ]
+  },
+  {
+    "id": "NIST-144",
+    "category": "Profiles and appendices",
+    "group": "paraphrase",
+    "question": "How can a team plan improvements from its present position and choose a format for presenting them?",
+    "pages": [
+      "33",
+      "34"
+    ],
+    "reference": "Compare actual and desired outcomes to identify gaps and develop actions. Teams may choose their own template.",
+    "evidence": [
+      "action plans",
+      "templates"
+    ]
+  },
+  {
+    "id": "NIST-145",
+    "category": "Profiles and appendices",
+    "group": "paraphrase",
+    "question": "How do data preparation responsibilities connect to early tests of design assumptions?",
+    "pages": [
+      "35",
+      "36"
+    ],
+    "reference": "Designers gather, clean and describe data. Testers validate assumptions about design, collection and measurement against intended use.",
+    "evidence": [
+      "cleaning",
+      "validation of assumptions"
+    ]
+  },
+  {
+    "id": "NIST-146",
+    "category": "Profiles and appendices",
+    "group": "paraphrase",
+    "question": "Why might a purchased model leave its operator uncomfortable with the level of risk?",
+    "pages": [
+      "37"
+    ],
+    "reference": "Supplier technology can be opaque and the supplier may tolerate different risks from the operator.",
+    "evidence": [
+      "opaque"
+    ]
+  },
+  {
+    "id": "NIST-147",
+    "category": "Profiles and appendices",
+    "group": "paraphrase",
+    "question": "Beyond conventional software concerns, what data and environmental problems can arise when building models?",
+    "pages": [
+      "38",
+      "39"
+    ],
+    "reference": "Data may poorly represent intended use and development can consume substantial computational resources with environmental impacts.",
+    "evidence": [
+      "representation",
+      "computational costs"
+    ]
+  },
+  {
+    "id": "NIST-148",
+    "category": "Profiles and appendices",
+    "group": "paraphrase",
+    "question": "What can be lost when developers turn social behaviour into numbers?",
+    "pages": [
+      "40"
+    ],
+    "reference": "Necessary context may disappear, making individual and societal impacts harder to understand.",
+    "evidence": [
+      "necessary context"
+    ]
+  },
+  {
+    "id": "NIST-149",
+    "category": "Profiles and appendices",
+    "group": "paraphrase",
+    "question": "Why might two people interpret the same automated explanation differently?",
+    "pages": [
+      "41"
+    ],
+    "reference": "Preferences, traits and skills affect how people derive meaning from outputs.",
+    "evidence": [
+      "preferences"
+    ]
+  },
+  {
+    "id": "NIST-150",
+    "category": "Profiles and appendices",
+    "group": "paraphrase",
+    "question": "How should the guidance be written to serve both executives and technical practitioners?",
+    "pages": [
+      "42"
+    ],
+    "reference": "Use clear plain language for a broad audience while retaining enough technical depth for practitioners.",
+    "evidence": [
+      "plain language"
+    ]
+  }
+]

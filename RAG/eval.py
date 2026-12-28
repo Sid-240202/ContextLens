@@ -11,6 +11,8 @@ import json
 import math
 # Read the Groq API key from the environment.
 import os
+# Ignore differences in punctuation and spacing when checking for duplicate questions.
+import re
 # Close resources when evaluation ends, even if a check fails.
 from contextlib import ExitStack
 # Create records with named fields for test cases and recorded chats.
@@ -58,22 +60,39 @@ class RetrievalCase:
     question: str
     pages: tuple[str, ...]
     reference: str
+    id: str
+    category: str
+    evidence: tuple[str, ...]
 
 
-EXTERNAL_FEEDBACK = (
-    "Establish policies and practices to collect, consider, prioritize and integrate feedback "
-    "from outside the development or deployment team about individual and societal AI impacts."
-)
+def load_cases(path=Path(__file__).with_name("evaluation_questions.json")):
+    """Load the curated set. Evidence phrases are for review and never enter the query."""
+    cases = []
+    seen = set()
+    for index, row in enumerate(json.loads(path.read_text(encoding="utf-8")), 1):
+        row["pages"] = tuple(row["pages"])
+        row["evidence"] = tuple(row["evidence"])
+        case = RetrievalCase(**row)
+        key = re.sub(r"[^a-z0-9]", "", case.question.casefold())
+        if not key or key in seen:
+            raise ValueError(f"Empty or duplicate question at row {index}")
+        if case.id != f"NIST-{index:03d}" or case.group not in {"exact", "paraphrase"}:
+            raise ValueError(f"Invalid ID or group at row {index}")
+        if not case.category.strip() or not case.reference.strip():
+            raise ValueError(f"Missing category or reference for {case.id}")
+        if (not case.pages or len(set(case.pages)) != len(case.pages)
+                or len(case.pages) != len(case.evidence)
+                or any(not text.strip() for text in (*case.pages, *case.evidence))):
+            raise ValueError(f"Invalid pages or evidence for {case.id}")
+        seen.add(key)
+        cases.append(case)
+    if len(cases) != 150:
+        raise ValueError("Expected 150 NIST questions")
+    return tuple(cases)
 
 
-RETRIEVAL_CASES = (
-    RetrievalCase("exact", prompts.GOVERN_5_1_QUESTION, ("24",), EXTERNAL_FEEDBACK),
-    RetrievalCase("exact", prompts.MEASURE_2_6_QUESTION, ("30",), "Regularly evaluate safety risks, demonstrate safe operation within risk tolerance and safe failure beyond knowledge limits. Track reliability, robustness, monitoring and failure response times."),
-    RetrievalCase("exact", prompts.MANAGE_4_1_QUESTION, ("33",), "Implement post-deployment monitoring for user and stakeholder feedback, appeals, overrides, decommissioning, incident response, recovery and change management."),
-    RetrievalCase("paraphrase", prompts.EXTERNAL_FEEDBACK_QUESTION, ("24",), EXTERNAL_FEEDBACK),
-    RetrievalCase("paraphrase", prompts.BUSINESS_CONTEXT_QUESTION, ("26",), "Document the business context, intended purposes and beneficial uses, deployment settings, target users, applicable laws, expectations, potential impacts and assumptions."),
-    RetrievalCase("paraphrase", prompts.FRAMEWORK_FUNCTIONS_QUESTION, ("ii", "20"), "The four functions are Govern, Map, Measure and Manage."),
-)
+FULL_CASES = load_cases()
+RETRIEVAL_CASES = FULL_CASES[:6]
 
 
 def rank_metrics(rows, expected_pages, k):
@@ -147,17 +166,19 @@ def score_retrieval_arm(rows, case, k, metrics=None):
     return scores
 
 
-def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None):
+def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None, *, cases=RETRIEVAL_CASES):
     """Compare the pages found before and after reranking and summarize results across
     questions."""
     metrics = metrics or {}
     results = []
-    for case in RETRIEVAL_CASES:
+    for case in cases:
         rag.memory.reset()
         source_rows.clear()
         timings = []
         if skip_reranker:
+            start = perf_counter()
             rag.query(case.question, use_cache=False)
+            timings.append((perf_counter() - start) * 1000)
         else:
             original_query = rag.query
 
@@ -172,14 +193,20 @@ def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None):
             with patch.object(rag, "query", isolated_query):
                 rag.compare_reranker(case.question)
 
-        hybrid = source_rows[0][:5]
+        candidates = source_rows[0]
+        hybrid = candidates[:5]
         result = {
+            "id": case.id,
+            "category": case.category,
+            "subset": "original" if case in RETRIEVAL_CASES else "additional",
+            "hybrid_query_ms": round(timings[0], 2),
             "question": case.question,
             "group": case.group,
             "expected_pages": case.pages,
             "hybrid_at_5": score_retrieval_arm(hybrid, case, 5, metrics),
             "hybrid_at_3": score_retrieval_arm(hybrid, case, 3, metrics),
-            "candidate_pages": [row["page"] for row in source_rows[0]],
+            "candidate_pages": [row["page"] for row in candidates],
+            "candidate_hit": bool(rank_metrics(candidates, case.pages, len(candidates))["hit"]),
             "hybrid_pages": [row["page"] for row in hybrid],
         }
 
@@ -192,17 +219,27 @@ def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None):
             )
         results.append(result)
 
+    arms = ["hybrid_at_5", "hybrid_at_3"]
+    if not skip_reranker:
+        arms.append("rerank_at_3")
     metric_names = ("hit", "top1", "recall", "mrr", "ndcg", *metrics)
-    summary = {}
-    for key in ("hybrid_at_5", "hybrid_at_3", "rerank_at_3"):
-        if key in results[0]:
-            summary[key] = {}
+
+    def averages(rows):
+        """Average each ranking independently, excluding unavailable judge scores."""
+        scores = {}
+        for arm in arms:
+            scores[arm] = {}
             for metric in metric_names:
-                values = [row[key][metric] for row in results if row[key][metric] is not None]
-                summary[key][metric] = mean(values) if values else None
+                values = [r[arm][metric] for r in rows if r[arm][metric] is not None]
+                scores[arm][metric] = mean(values) if values else None
+        return scores
+
+    summary = averages(results)
     if not skip_reranker:
         for group in ("exact", "paraphrase"):
             group_rows = [row for row in results if row["group"] == group]
+            if not group_rows:
+                continue
             deltas = [
                 row["rerank_at_3"]["ndcg"] - row["hybrid_at_3"]["ndcg"]
                 for row in group_rows
@@ -218,7 +255,29 @@ def evaluate_retrieval(rag, source_rows, skip_reranker, metrics=None):
                     for row in group_rows
                 ),
             }
-    return {"summary": summary, "cases": results}
+    breakdowns = {}
+    for field in ("category", "group", "subset"):
+        grouped = {}
+        for row in results:
+            grouped.setdefault(row[field], []).append(row)
+        breakdowns[field] = {
+            label: {"count": len(rows), **averages(rows)} for label, rows in grouped.items()
+        }
+    times = {"hybrid": latency_summary([r["hybrid_query_ms"] for r in results])}
+    if not skip_reranker:
+        times["reranked"] = latency_summary([r["reranked_query_ms"] for r in results])
+    # A miss means no labelled page was found within the scoring cutoff.
+    misses = {}
+    for arm in arms:
+        page_key = "rerank_pages" if arm == "rerank_at_3" else "hybrid_pages"
+        cutoff = 5 if arm == "hybrid_at_5" else 3
+        misses[arm] = [
+            {"id": r["id"], "question": r["question"], "expected_pages": r["expected_pages"],
+             "retrieved_pages": r[page_key][:cutoff], "candidate_hit": r["candidate_hit"]}
+            for r in results if not r[arm]["hit"]
+        ]
+    return {"summary": summary, "cases": results, "breakdowns": breakdowns,
+            "misses": misses, "latency_ms": times}
 
 
 def latency_summary(samples):
@@ -347,7 +406,8 @@ def judge_answer(llm, question, answer, rows, history, faithfulness, *, follow_u
 
 
 def evaluate_generation(
-    rag: RAGPipeline, client: CompletionClient, judge_model: str, source_rows, llm, faithfulness_metric
+    rag: RAGPipeline, client: CompletionClient, judge_model: str, source_rows, llm, faithfulness_metric,
+    *, cases=RETRIEVAL_CASES,
 ):
     """Test live answers on supported questions, questions with missing evidence and a
     follow-up."""
@@ -368,7 +428,7 @@ def evaluate_generation(
         return {"question": question, "history_messages": len(history), **result}
 
     # The reported rates measure observed abstention. Targets are 0 and 1 respectively.
-    answerable = [run(case.question) for case in RETRIEVAL_CASES]
+    answerable = [run(case.question) for case in cases]
     unanswerable = [run(question) for question in prompts.ABSTENTION_QUESTIONS]
     first = run(prompts.MEMORY_QUESTIONS[0])
     follow_up = run(prompts.MEMORY_QUESTIONS[1], follow_up=True)
@@ -403,6 +463,8 @@ def main():
         help=f"Candidate page limit before reranking (minimum 5, default %(default)s, "
              f"tested values {pipeline.TOP_K_OPTIONS})",
     )
+    parser.add_argument("--benchmark", choices=("quick", "full"), default="quick",
+                        help="Run the original 6 questions or all 150 NIST questions")
     parser.add_argument("--passages-per-page", type=int, choices=(1, 2), default=2)
     parser.add_argument("--leaf-size", type=int, choices=(256, 512), default=256)
     parser.add_argument("--index-dir", type=Path)
@@ -413,6 +475,7 @@ def main():
     parser.add_argument("--judge-model", help="Groq judge model, defaults to the pipeline model")
     parser.add_argument("--repeats", type=int, default=10, help="Number of cache timing trials")
     args = parser.parse_args()
+    cases = FULL_CASES if args.benchmark == "full" else RETRIEVAL_CASES
     if args.top_k < 5:
         parser.error("--top-k must be at least 5 for the hybrid@5 comparison")
     if args.repeats < 1:
@@ -473,8 +536,15 @@ def main():
         rag.ingest([], index_dir=index_dir)
         if PDF not in {node.metadata.get("file_name") for node in rag.nodes}:
             parser.error(f"Retrieval labels require an index containing {PDF}")
+        indexed_pages = {str(node.metadata.get("page_label") or node.metadata.get("page"))
+                         for node in rag.nodes if node.metadata.get("file_name") == PDF}
+        missing = {page for case in cases for page in case.pages} - indexed_pages
+        if missing:
+            parser.error(f"Missing labelled pages in index: {sorted(missing)}")
         rag.client = recorder
         report = {
+            "benchmark": args.benchmark,
+            "question_count": len(cases),
             "reranker_model": args.reranker_model if rag.use_reranker else None,
             "passage_preparation_ms": round(rag.passage_preparation_ms, 2),
             "index": str(index_dir.resolve()),
@@ -483,12 +553,12 @@ def main():
             "leaf_size": args.leaf_size,
             "top_k": args.top_k,
             "reranker_enabled": not args.skip_reranker,
-            "retrieval": evaluate_retrieval(rag, source_rows, args.skip_reranker, retrieval_metrics),
+            "retrieval": evaluate_retrieval(rag, source_rows, args.skip_reranker, retrieval_metrics, cases=cases),
             "system": evaluate_system(rag, recorder, pipeline.ChatMessage, args.repeats),
         }
         if live_client is not None:
             report["generation"] = evaluate_generation(
-                rag, live_client, judge_model, source_rows, llm, faithfulness_metric
+                rag, live_client, judge_model, source_rows, llm, faithfulness_metric, cases=cases
             )
         else:
             report["generation"] = {"status": "skipped", "reason": "Run with --live to score Groq answers."}

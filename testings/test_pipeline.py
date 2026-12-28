@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -59,6 +60,12 @@ class PipelineTests(unittest.TestCase):
             settings = dict(use_reranker=False, top_k=1)
             rag = pipeline.RAGPipeline(**settings)
             rag.ingest([source], index_dir=index)
+            config = index / "index_config.json"
+            legacy = json.loads(config.read_text())
+            legacy["chunk_strategy"] = "hierarchical"
+            config.write_text(json.dumps(legacy))
+            rag.ingest([], index_dir=index)
+            self.assertTrue(rag.nodes)
             for change in ({"chunk_sizes": (512, 256)}, {"chunk_overlap": 20},
                            {"embedding_model": "other"}):
                 settings.update(change)
@@ -69,7 +76,6 @@ class PipelineTests(unittest.TestCase):
                 rag.ingest([], index_dir=index)
 
             for invalid in (None, "{"):
-                config = index / "index_config.json"
                 if invalid is None:
                     config.unlink()
                 else:
@@ -105,3 +111,64 @@ class PipelineTests(unittest.TestCase):
         rag.reranker.model_copy.assert_called_once_with(update={"top_n": 4})
         self.assertEqual([row["text"] for row in sources.call_args.kwargs["docs"]],
                          ["winner", "next"])
+
+    def test_invalid_inputs_and_uninitialised_search(self):
+        with self.assertRaises(ValueError):
+            pipeline.RAGPipeline(passages_per_page=0)
+        rag = pipeline.RAGPipeline(use_reranker=False)
+        self.assertIsNone(rag._build_hybrid_retriever())
+        with self.assertRaises(ValueError):
+            rag.query("  ")
+        with self.assertRaises(RuntimeError):
+            rag.query("question")
+
+    def test_history_prompt_and_empty_results(self):
+        from RAG.eval import CompletionRecorder
+
+        rag = pipeline.RAGPipeline(use_reranker=False, system_prompt="instructions")
+        rag.client = CompletionRecorder()
+        rag.hybrid_retriever = Mock()
+        rag.hybrid_retriever.retrieve.return_value = []
+        rag.memory.put(pipeline.ChatMessage(role="user", content="prior"))
+        rag.query("follow-up", show_sources=False)
+        messages = rag.client.requests[-1]
+        self.assertEqual(messages[0]["content"], "instructions")
+        self.assertEqual(messages[1]["content"], "prior")
+        self.assertIn("No relevant context found", messages[-1]["content"])
+
+    def test_comparison_restores_state_on_error(self):
+        rag = pipeline.RAGPipeline(use_reranker=False)
+        with patch.object(pipeline, "SentenceTransformerRerank"), \
+                patch.object(rag, "query", side_effect=["one", RuntimeError("failed")]):
+            with self.assertRaises(RuntimeError):
+                rag.compare_reranker("test", model="alternate")
+        self.assertFalse(rag.use_reranker)
+        self.assertIsNone(rag.reranker)
+        self.assertEqual(rag._reranker_model_name, pipeline.COLBERT_MODEL)
+
+    def test_history_skips_empty_messages_and_normalises_unknown_roles(self):
+        rag = pipeline.RAGPipeline(use_reranker=False)
+        rag.memory = Mock()
+        rag.memory.get.return_value = [
+            pipeline.ChatMessage(role="assistant", content=""),
+            pipeline.ChatMessage(role="tool", content="detail"),
+        ]
+        self.assertEqual(rag._get_prompt_history(), [{"role": "user", "content": "detail"}])
+
+    def test_single_passage_reranking_without_metadata_or_text(self):
+        from RAG.eval import CompletionRecorder
+
+        rag = pipeline.RAGPipeline(use_reranker=False, passages_per_page=1)
+        rag.client = CompletionRecorder()
+        item = NodeWithScore(node=TextNode(text=" "))
+        rag.hybrid_retriever = Mock()
+        rag.hybrid_retriever.retrieve.return_value = [item]
+        rag.reranker = Mock()
+        rag.reranker.postprocess_nodes.return_value = [item]
+        rag.use_reranker = True
+        with patch.object(pipeline, "_print_sources") as sources:
+            rag.query("test", use_cache=False)
+        rag.reranker.model_copy.assert_not_called()
+        row = sources.call_args.kwargs["docs"][0]
+        self.assertEqual((row["source"], row["page"]), ("N/A", "-"))
+        self.assertIn("No relevant context found", rag.client.requests[0][-1]["content"])

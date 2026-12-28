@@ -52,7 +52,7 @@ def summarize_evaluation(report):
     system = report["system"]
     generation = report["generation"]
     lines = [
-        "### Retrieval",
+        f"### Retrieval · {report.get('question_count', 6)} questions",
         "| Ranking | Hit rate | Recall | Top 1 | MRR | NDCG |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
@@ -67,6 +67,22 @@ def summarize_evaluation(report):
                 f"| {label} | {score['hit']:.0%} | {score['recall']:.0%} | "
                 f"{score['top1']:.0%} | {score['mrr']:.3f} | {score['ndcg']:.3f} |"
             )
+    arm = "rerank_at_3" if "rerank_at_3" in retrieval else "hybrid_at_3"
+    for group, title in (("subset", "Question set"), ("category", "Topic"), ("group", "Question type")):
+        rows = report["retrieval"].get("breakdowns", {}).get(group, {})
+        if not rows:
+            continue
+        lines.extend(["", f"| {title} @3 | Questions | Hit | Recall | MRR | nDCG |",
+                      "| --- | ---: | ---: | ---: | ---: | ---: |"])
+        for name, row in rows.items():
+            score = row[arm]
+            lines.append(
+                f"| {name} | {row['count']} | {score['hit']:.1%} | {score['recall']:.1%} | "
+                f"{score['mrr']:.3f} | {score['ndcg']:.3f} |"
+            )
+    for method, timing in report["retrieval"].get("latency_ms", {}).items():
+        lines.extend(["", f"{method.title()} query time · p50 {timing['p50_ms']:.2f} ms "
+                      f"· p95 {timing['p95_ms']:.2f} ms"])
     if "exact_lift_at_3" in retrieval:
         lines.extend([
             "",
@@ -116,11 +132,11 @@ def summarize_evaluation(report):
     return "\n".join(lines)
 
 
-def evaluate(reranker, live, *, base_url=None):
+def evaluate(reranker, live, benchmark="quick", *, base_url=None):
     try:
         response = httpx.post(
             f"{base_url or api_url()}/evaluations",
-            json={"reranker": reranker, "live": live},
+            json={"reranker": reranker, "live": live, "benchmark": benchmark},
             timeout=httpx.Timeout(EVALUATION_TIMEOUT + 15, connect=5.0),
             trust_env=base_url is None,
         )
@@ -152,6 +168,11 @@ def build_ui(*, base_url=None):
             )
         with gr.Tab("Evaluation"):
             gr.Markdown("Measure retrieval, generation, and cache behavior on the indexed PDF.")
+            benchmark = gr.Radio(
+                choices=[("Quick (6 questions)", "quick"), ("Full (150 questions)", "full")],
+                value="quick", label="Benchmark",
+                info="For full live checks run python -m RAG.eval --benchmark full --live from the CLI.",
+            )
             reranker = gr.Checkbox(label="Compare hybrid retrieval with reranking", value=True)
             live = gr.Checkbox(
                 label="Enable live Groq grounding checks",
@@ -164,7 +185,7 @@ def build_ui(*, base_url=None):
                 details = gr.JSON(label="Evaluation report")
             run.click(
                 partial(evaluate, base_url=base_url),
-                [reranker, live],
+                [reranker, live, benchmark],
                 [summary, details],
                 api_name="evaluate",
             )
