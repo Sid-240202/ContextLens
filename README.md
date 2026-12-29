@@ -57,7 +57,7 @@ The pipeline and evaluator default to `top_k=10`, which achieved the highest MRR
 3. **Rerank.** PyLate encodes passage tokens once when the index loads and keeps the vectors in memory. At query time, ColBERTv2 encodes the question separately. This approach is called late interaction. For each query token, MaxSim finds the strongest match among a passage’s tokens and sums those matches into a passage score.
 4. **Answer.** Groq receives the best passage from each of the three highest-ranked pages, page labels and recent conversation. The prompt asks for citations and directs the model to abstain when the evidence is insufficient.
 
-[![ContextLens architecture showing indexing, hybrid retrieval, ColBERTv2 reranking and evaluation](RAG/system_architecture.png)](RAG/system_architecture.svg)
+[![ContextLens architecture showing indexing, hybrid retrieval, ColBERTv2 reranking and evaluation](RAG/system_architecture.png)](RAG/system_architecture.png)
 
 The local app uses **FastAPI** for the API and **Gradio** for Chat and Evaluation. Web chats keep their histories separate. Direct pipeline queries can use a TTL cache keyed by both the question and conversation history. Web chat bypasses that cache.
 
@@ -129,7 +129,7 @@ Both benchmarks use local retrieval and a stubbed completion by default, so quer
 
 ## Tests
 
-All **43 tests** passed locally on Python 3.12 with the NIST PDF present. Coverage across `RAG`, `server` and `main.py` reached **98.93% of statements** and **96.53% of branches**.
+All **48 tests** passed locally on Python 3.12 with the NIST PDF present. Coverage across `RAG`, `server` and `main.py` reached **99.21% of statements** and **97.00% of branches**.
 
 Run from the project root with the virtual environment active. The tests use local fixtures and mock external model calls. The evidence check reads `AI_Risk_Management.pdf` from the project root and skips if the PDF is absent.
 
@@ -147,10 +147,27 @@ python -m coverage report -m
 
 ## Project layout
 
+Use `RAGPipeline` as the entry point for Python applications. After the [quick start](#quick-start), pass an empty list to `ingest()` to reuse the saved index. The pipeline prints the answer and its source pages.
+
+```python
+from RAG.pipeline import RAGPipeline
+
+rag = RAGPipeline()
+rag.ingest([])
+answer = rag.query("What are the four functions of the AI Risk Management Framework?")
+```
+
+The refactor preserves the saved index format. All 150 benchmark questions returned the same candidate pages and final page rankings before and after the split.
+
 | Path | Responsibility |
 | --- | --- |
 | [`main.py`](main.py) | Starts the web app or runs the saved CLI question |
-| [`RAG/pipeline.py`](RAG/pipeline.py) | Ingestion, retrieval, reranking, and answer generation |
+| [`RAG/pipeline.py`](RAG/pipeline.py) | `RAGPipeline` coordinates ingestion and queries, manages the cache and keeps chat history |
+| [`RAG/ingestion.py`](RAG/ingestion.py) | `DocumentIngestor` loads documents, splits passages and builds or restores the vector index |
+| [`RAG/retrieval.py`](RAG/retrieval.py) | `HybridRetriever` combines vector and BM25 results and limits passages per page |
+| [`RAG/reranker.py`](RAG/reranker.py) | `ColBERTRerank` caches passage vectors and ranks candidates using PyLate. A cross-encoder is available for comparison |
+| [`RAG/generation.py`](RAG/generation.py) | `AnswerGenerator` formats citations, assembles the prompt and requests an answer |
+| [`RAG/completion.py`](RAG/completion.py) | Shared interface for Groq and the local evaluation recorder |
 | [`RAG/prompts.py`](RAG/prompts.py) | Chat templates, CLI question, evaluation inputs, and judge prompts |
 | [`RAG/eval.py`](RAG/eval.py) | Benchmark selection, scoring, and JSON reports |
 | [`RAG/evaluation_questions.json`](RAG/evaluation_questions.json) | 150 NIST questions with references and page labels |

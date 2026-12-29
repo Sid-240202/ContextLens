@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 from llama_index.core.embeddings import MockEmbedding
 from llama_index.core.schema import NodeWithScore, TextNode
 
-from RAG import pipeline
+from RAG import pipeline, reranker
 
 
 class PipelineTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class PipelineTests(unittest.TestCase):
                          ["best", "other file", "unknown one", "unknown two"])
 
     def test_reranker_identity_survives_comparison(self):
-        with patch.object(pipeline, "SentenceTransformerRerank", side_effect=lambda **kw: object()) as factory:
+        with patch.object(reranker, "SentenceTransformerRerank", side_effect=lambda **kw: object()) as factory:
             rag = pipeline.RAGPipeline(use_reranker=False, reranker_model="first")
             rag.enable_reranker()
             factory.assert_called_once_with(model="first", top_n=rag.top_n_rerank)
@@ -138,7 +138,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_comparison_restores_state_on_error(self):
         rag = pipeline.RAGPipeline(use_reranker=False)
-        with patch.object(pipeline, "SentenceTransformerRerank"), \
+        with patch.object(reranker, "SentenceTransformerRerank"), \
                 patch.object(rag, "query", side_effect=["one", RuntimeError("failed")]):
             with self.assertRaises(RuntimeError):
                 rag.compare_reranker("test", model="alternate")

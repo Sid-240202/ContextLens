@@ -22,3 +22,23 @@ class RetrievalTests(unittest.TestCase):
         table = output.call_args.args[0]
         self.assertEqual(table.row_count, 1)
         self.assertEqual([list(c.cells)[0] for c in table.columns[-3:]], ["0.7500", "-", "a b"])
+
+    def test_metadata_precedence_preserves_zero_and_skips_blanks(self):
+        for fields, expected in [
+            ({"page_label": 0, "page_number": 5}, 0),
+            ({"page_label": " ", "page_number": 0, "page": 7}, 0),
+            ({"page_label": "ii", "page_number": 3}, "ii"),
+            ({"page_number": None, "page": 4}, 4),
+            ({"page_label": "", "page_number": "  "}, None),
+        ]:
+            with self.subTest(fields=fields):
+                item = NodeWithScore(node=TextNode(metadata={"source_file": "b.pdf", **fields}))
+                self.assertEqual(pipeline._source_page(item), ("b.pdf", expected))
+
+    def test_same_page_under_different_metadata_names(self):
+        items = [NodeWithScore(node=TextNode(metadata=fields)) for fields in (
+            {"file_name": "a.pdf", "page_label": "0"},
+            {"source_file": "a.pdf", "page_number": 0},
+            {"source_file": "b.pdf", "page_number": 0},
+        )]
+        self.assertEqual(pipeline._select_passages(items, 2), [items[0], items[2]])
