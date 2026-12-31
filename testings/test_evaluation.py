@@ -52,7 +52,7 @@ class EvaluationTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(pipeline, "console"))
         self.enterContext(patch.object(pipeline, "HuggingFaceEmbedding"))
-        with patch.object(pipeline, "Groq", return_value=evaluation.CompletionRecorder()):
+        with patch.object(pipeline, "gemini_client", return_value=evaluation.CompletionRecorder()):
             self.rag = pipeline.RAGPipeline(use_reranker=False)
         self.rag.hybrid_retriever = Mock()
         self.rag.hybrid_retriever.retrieve.return_value = [
@@ -112,8 +112,9 @@ class EvaluationTests(unittest.TestCase):
         self.assertIsNone(result["faithfulness"])
         faithfulness.score.assert_not_called()
 
-    def run_cli(self, *args, labels=None):
+    def run_cli(self, *args, labels=None, expected_exit=0, index=None):
         with tempfile.TemporaryDirectory() as directory:
+            directory = index or directory
             for name in ("docstore.json", "nodes.pkl"):
                 (Path(directory) / name).touch()
             if labels is None:
@@ -125,7 +126,7 @@ class EvaluationTests(unittest.TestCase):
             argv = ["eval", "--index-dir", directory, "--repeats", "1", *args]
             with patch.object(sys, "argv", argv), patch("sys.stdout", io.StringIO()) as output, \
                     patch.object(pipeline, "RAGPipeline", return_value=self.rag):
-                self.assertEqual(evaluation.main(), 0)
+                self.assertEqual(evaluation.main(), expected_exit)
             return json.loads(output.getvalue())
 
     def test_full_hybrid_only(self):
@@ -140,7 +141,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(retrieval["latency_ms"]["hybrid"]["samples"], 150)
         self.assertFalse(retrieval["misses"]["hybrid_at_5"][0]["candidate_hit"])
 
-    @patch.dict(os.environ, GROQ_API_KEY="fake")
+    @patch.dict(os.environ, GEMINI_API_KEY="fake")
     def test_default_six_with_mock_live_scoring(self):
         llm, faithfulness = self.stub_judges()
         metric = Mock()
@@ -152,8 +153,9 @@ class EvaluationTests(unittest.TestCase):
                 ContextPrecisionWithReference=Mock(return_value=metric),
                 ContextRecall=Mock(return_value=metric), Faithfulness=Mock(return_value=faithfulness)),
         }
-        with patch.dict(sys.modules, libraries):
-            report = self.run_cli("--live")
+        with patch.dict(sys.modules, libraries), patch("RAG.completion.gemini_client") as factory:
+            factory.return_value.__enter__.return_value = evaluation.CompletionRecorder()
+            report = self.run_cli("--comprehensive")
         self.assertEqual(report["benchmark"], "quick")
         self.assertEqual(report["question_count"], 6)
         self.assertEqual(report["retrieval"]["summary"]["rerank_at_3"]["context_recall"], .8)
@@ -177,3 +179,76 @@ class EvaluationTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     self.run_cli(labels=labels)
                 self.assertIn(message, err.getvalue())
+
+    @patch.dict(os.environ, GEMINI_API_KEY="fake")
+    def test_six_lightweight_answers_use_twelve_requests(self):
+        import httpx
+        from testings.test_evaluation_budget import reply
+
+        with patch.object(httpx.HTTPTransport, "handle_request", side_effect=reply) as send, \
+                patch("RAG.evaluation_budget.time.sleep"):
+            report = self.run_cli("--live")
+        self.assertEqual(send.call_count, 12)
+        self.assertEqual(report["usage"]["total_tokens"], 1320)
+        self.assertEqual(report["generation"]["mean_relevance"], .9)
+        self.assertNotIn("context_precision", report["retrieval"]["summary"]["hybrid_at_3"])
+
+    @patch.dict(os.environ, GEMINI_API_KEY="fake")
+    def test_partial_run_resumes_without_repeating_the_last_answer(self):
+        import httpx
+        from testings.test_evaluation_budget import reply
+        from server.ui import summarize_evaluation
+
+        with tempfile.TemporaryDirectory() as index, \
+                patch.object(httpx.HTTPTransport, "handle_request", side_effect=reply) as send, \
+                patch("RAG.evaluation_budget.time.sleep"):
+            paused = self.run_cli("--live", "--max-requests", "3", expected_exit=3, index=index)
+            self.assertEqual(paused["generation"]["status"], "paused")
+            self.assertEqual(len(paused["generation"]["answerable"]), 1)
+            self.assertIn("Request budget reached", summarize_evaluation(paused))
+            self.assertEqual(send.call_count, 3)
+            resumed = self.run_cli("--live", index=index)
+            self.assertEqual(resumed["usage"]["requests"], 9)
+            self.assertEqual(resumed["usage"]["cache_hits"], 3)
+            self.assertIn("Relevance", summarize_evaluation(resumed))
+            self.assertEqual(send.call_count, 12)
+            replay = self.run_cli("--live", index=index)
+            self.assertEqual(replay["usage"]["requests"], 0)
+            self.assertEqual(replay["usage"]["total_tokens"], 0)
+            self.assertEqual(replay["generation"], resumed["generation"])
+
+    @patch.dict(os.environ, GEMINI_API_KEY="fake")
+    def test_invalid_judge_result_is_not_replayed(self):
+        import httpx
+        from testings.test_evaluation_budget import reply
+
+        def invalid(request):
+            response = reply(request)
+            data = response.json()
+            data["choices"][0]["message"]["content"] = "invalid"
+            return httpx.Response(200, json=data)
+
+        with tempfile.TemporaryDirectory() as index, \
+                patch.object(httpx.HTTPTransport, "handle_request", side_effect=invalid) as send, \
+                patch("RAG.evaluation_budget.time.sleep"):
+            paused = self.run_cli("--live", expected_exit=3, index=index)
+            self.assertEqual(paused["generation"]["reason"], "Invalid judge scores.")
+            send.side_effect = reply
+            self.assertEqual(self.run_cli("--live", index=index)["usage"]["cache_hits"], 1)
+
+    def test_shared_defaults_and_legacy_preset(self):
+        from RAG import config
+        report = self.run_cli()
+        self.assertEqual(report["chunk_sizes"], list(config.CHUNK_SIZES))
+        self.assertEqual(report["leaf_size"], self.rag.chunk_sizes[-1])
+        self.assertEqual(report["chunk_overlap"], self.rag.chunk_overlap)
+        report = self.run_cli("--leaf-size", "256", "--chunk-overlap", "75")
+        self.assertEqual(report["chunk_sizes"], [1024, 512, 256])
+        self.assertEqual(report["chunk_overlap"], 75)
+
+    def test_experiment_cannot_overwrite_default_index(self):
+        from RAG import config
+        with tempfile.TemporaryDirectory() as folder, patch.object(config, "DEFAULT_INDEX_DIR", Path(folder)), \
+                patch("sys.stderr", io.StringIO()) as err, self.assertRaises(SystemExit):
+            self.run_cli("--chunk-overlap", "1", index=folder)
+        self.assertIn("separate --index-dir", err.getvalue())

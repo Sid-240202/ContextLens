@@ -1,35 +1,28 @@
 # ContextLens
 
-Ask questions about a PDF, check the cited pages, and compare retrieval results with and without reranking. ContextLens combines BM25 keyword search with semantic search, then uses Groq to answer from the retrieved passages. The evaluation dashboard shows which pages each method found and whether the answer is supported by the evidence.
+Ask questions about a PDF, check the cited pages, and compare retrieval results with and without reranking. ContextLens combines BM25 keyword search with semantic search, then uses Gemini to answer from the retrieved passages. The evaluation dashboard shows which pages each method found and whether the answer is supported by the evidence.
 
 ## Retrieval results
 
-On [150 questions](RAG/evaluation_questions.json) about the NIST AI Risk Management Framework 1.0, ColBERTv2 reranking increased first-place matches from **74 to 91** and top-three matches from **105 to 113**. MRR@3 rose from **0.580 to 0.670**. These results measure page retrieval on one PDF. The benchmark used a local substitute for Groq and did not score generated answers.
+On [150 questions](RAG/evaluation_questions.json) about the NIST AI Risk Management Framework, reranking increased first-place matches from **68 to 92** and top-three matches from **98 to 119**. This offline benchmark measures page retrieval on one PDF. It uses a local answer stub and does not measure answer quality or Gemini token usage.
 
 | Method | Questions | Hit@3 | Top-1 accuracy | Recall@3 | MRR@3 | nDCG@3 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hybrid | 150 | 70.00% | 49.33% | 68.33% | 58.00% | 59.89% |
-| Hybrid + ColBERTv2 | 150 | 75.33% | 60.67% | 73.33% | 67.00% | 67.76% |
-| Hybrid + ColBERTv2, additional questions only | 144 | 74.31% | 59.72% | 72.57% | 65.97% | 66.94% |
+| Hybrid | 150 | 65.33% | 45.33% | 63.00% | 54.00% | 55.52% |
+| Hybrid + ColBERTv2 | 150 | 79.33% | 61.33% | 76.33% | 69.33% | 69.89% |
+| Hybrid + ColBERTv2, additional questions only | 144 | 78.47% | 61.11% | 75.69% | 68.87% | 69.37% |
 
-The full run used 80% semantic search, 20% BM25, ten candidate pages and up to two passages per page. Median local query time was **8.16 ms** for hybrid search and **21.54 ms** with reranking. These timings exclude model loading and the one-time 3.56 seconds spent preparing passage vectors. Timings vary by machine.
+The current index uses 512, 256 and 128-token chunks with 40 tokens of overlap. The previous 256-token leaves and 75-token overlap achieved 67.00% MRR@3 and 67.76% nDCG@3 across the same 150 questions. Both runs used 80% semantic search, 20% BM25, ten candidate pages and up to two passages per page.
 
-Of the 37 top-three misses, 23 had no expected page among the candidates. In the remaining 14, reranking placed all expected pages outside the top three. A page can contain several passages, and the labels may omit alternative passages that also support a correct answer.
+Of the 31 top-three misses, 23 had no expected page among the candidates. The remaining eight had a matching candidate outside the final three. Median local query times were 8.85 ms for hybrid search and 21.91 ms with reranking, excluding model startup and 5.76 seconds of passage preparation.
 
 ### Quick regression check
 
-On six questions about the NIST AI Risk Management Framework 1.0, the default pipeline ranked an expected page first for **5 of 6 questions** and in the top three for **6 of 6**. Reranking achieved **91.67% MRR@3** and **87.40% nDCG@3**. These six questions also guided configuration selection, so the scores describe this regression set.
-
-| Method | k | Hit@k | Top-1 accuracy | Recall@k | MRR@k | nDCG@k |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hybrid | 5 | 1.000 | 0.500 | 0.917 | 0.644 | 0.667 |
-| Hybrid | 3 | 0.833 | 0.500 | 0.750 | 0.611 | 0.602 |
-| Hybrid + BGE cross-encoder | 3 | 1.000 | 0.667 | 0.917 | 0.833 | 0.836 |
-| Hybrid + ColBERTv2 (default) | 3 | 1.000 | 0.833 | 0.917 | 0.917 | 0.874 |
+For the original six questions, the current configuration placed a labelled page first for four questions and in the top three for all six. MRR@3 fell from 91.67% to 80.56% and nDCG@3 from 87.40% to 82.29%. These six questions helped select the earlier configuration.
 
 ### Reranker comparison on the original six questions
 
-PyLate and the earlier custom ColBERTv2 implementation returned the same three pages in the same order for every question. PyLate is the default because it handles token encoding and scoring through its built-in API. The BGE cross-encoder remains available for comparison.
+With the earlier 256-token leaves, PyLate and the custom ColBERTv2 implementation returned the same three pages in the same order for every question. PyLate is the default because it handles token encoding and scoring through its built-in API. The BGE cross-encoder remains available for comparison.
 
 | Reranker | MRR@3 | nDCG@3 | Top-1 accuracy | Median warm query | Passage preparation |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -37,11 +30,11 @@ PyLate and the earlier custom ColBERTv2 implementation returned the same three p
 | Custom ColBERTv2 (historical) | 91.67% | 87.40% | 83.33% | 22.08 ms | 3.56 s |
 | **PyLate ColBERTv2** | **91.67%** | **87.40%** | **83.33%** | **21.46 ms** | **4.35 s** |
 
-Each median covers six local queries with the answer cache disabled and a stub in place of Groq. Model loading and passage preparation happen before timing. An earlier 24-query comparison measured 503.8 ms for BGE and 19.86 ms for custom ColBERTv2. Timings vary across runs and machines. The small gap between the two ColBERT implementations falls within that variation.
+Each median covers six local queries with the answer cache disabled and a local answer stub. Model loading and passage preparation happen before timing. An earlier 24-query comparison measured 503.8 ms for BGE and 19.86 ms for custom ColBERTv2. Timings vary across runs and machines. The small gap between the two ColBERT implementations falls within that variation.
 
 ### Choosing the candidate limit
 
-The pipeline and evaluator default to `top_k=10`, which achieved the highest MRR@3 and nDCG@3 on these six NIST questions. This separate sweep used 80% semantic search, 20% BM25 and PyLate ColBERTv2 with up to two passages per page. Median warm query times varied by less than half a millisecond across settings.
+The pipeline and evaluator default to `top_k=10`, which achieved the highest MRR@3 and nDCG@3 on these six NIST questions. This historical sweep used 256-token leaves, 80% semantic search, 20% BM25 and PyLate ColBERTv2 with up to two passages per page. Median warm query times varied by less than half a millisecond across settings.
 
 | Candidate limit | MRR@3 | nDCG@3 | Median warm query time |
 | ---: | ---: | ---: | ---: |
@@ -50,12 +43,40 @@ The pipeline and evaluator default to `top_k=10`, which achieved the highest MRR
 | 15 | 83.33% | 83.63% | 21.64 ms |
 | 20 | 83.33% | 83.63% | 21.34 ms |
 
+## Engineering decisions and trade-offs
+
+### Why switch from a cross-encoder to ColBERT?
+
+The BGE cross-encoder processes the question together with every candidate passage on every query. ColBERT lets us prepare passage vectors once, then encode only the new question and compare token vectors. On the [historical six-question benchmark](#reranker-comparison-on-the-original-six-questions), median warm query time fell from **528.68 ms to 21.46 ms** (95.94% lower, about 24.6× faster). Both models achieved **100% Hit@3 and 91.67% Recall@3**. ColBERT also ranked relevant pages higher, improving MRR@3 from 83.33% to 91.67% and nDCG@3 from 83.63% to 87.40%.
+
+The trade-off is **4.35 seconds of passage preparation** in that run and extra memory for token vectors. A short-lived process may spend more time preparing passages than it saves on queries. The speedup measures local retrieval and reranking with a stubbed answer. It excludes Gemini generation and has not been established for the full 150-question set.
+
+### Where retrieval still loses relevant pages
+
+| Decision | Benefit | Cost or limitation |
+| --- | --- | --- |
+| 80% semantic search and 20% BM25 | Matches paraphrases while retaining exact terms such as NIST identifiers | Requires two retrieval methods and a fusion weight that may need tuning on another corpus |
+| Ten candidate pages | Bounds reranking work and performed best in the earlier sweep | ColBERT can only reorder candidates. In 23 of 31 full-benchmark misses, no labelled page reached it |
+| Up to two passages per page, then one per cited source page in the prompt | Keeps repeated chunks from crowding out other pages | A second supporting passage on the same page can be lost |
+| 128-token leaves with 40-token overlap | Smaller evidence excerpts and better ranking on the full benchmark | More passages to index and less surrounding context. Scores fell on the original six questions |
+| Automatic rebuild when indexing settings change | Prevents reuse of incompatible vectors | Slower startup after a change and requires access to all original files |
+
+For the 23 candidate misses, a useful next experiment is to increase candidate coverage and measure the extra latency. The other eight misses had a labelled candidate, so changes to ranking or passage selection could help. Hybrid@3 and Reranked@3 isolate the effect of reranking at the same cutoff. Hybrid@5 reuses the same local results and adds no Gemini calls.
+
+### How evaluation protects Gemini quota
+
+Generating an answer is only part of the cost. Comprehensive Ragas checks can send the same evidence to Gemini repeatedly for different judgments. A fresh six-question run with reranking can require about **135 requests** to finish. For routine checks, [Live answers](#choose-an-evaluation-mode) combines three judgments into one call per answer, bringing the same six questions to **12 requests** before retries. This skips deeper checks such as claim-level faithfulness. Offline retrieval makes **zero requests** and cannot assess generated answers.
+
+The evaluator defaults to **12 new requests per run and five per minute**, including retries. It saves completed responses locally so an interrupted run can resume without paying for identical requests again. Pacing takes longer, and cached answers may contain private source text. [Quota controls and retry behaviour](#control-gemini-usage-and-resume-a-run) explain how to resume safely.
+
+**Requests and tokens are different budgets.** Shorter passages can reduce input size, but conversation history, prompts, evidence and generated text all affect usage. The evaluator reports provider-supplied token counts. The request limits apply per evaluation process and cannot prevent exhaustion of a shared token quota.
+
 ## How it works
 
 1. **Ingest.** LlamaIndex reads PDFs, splits pages into hierarchical chunks, and saves an embedded vector index and the chunks for reuse.
 2. **Retrieve.** The pipeline combines BGE semantic search (80%) with BM25 keyword search (20%). It selects up to 10 candidate pages and keeps up to two passages per page.
 3. **Rerank.** PyLate encodes passage tokens once when the index loads and keeps the vectors in memory. At query time, ColBERTv2 encodes the question separately. This approach is called late interaction. For each query token, MaxSim finds the strongest match among a passage’s tokens and sums those matches into a passage score.
-4. **Answer.** Groq receives the best passage from each of the three highest-ranked pages, page labels and recent conversation. The prompt asks for citations and directs the model to abstain when the evidence is insufficient.
+4. **Answer.** Gemini receives the best passage from each of up to five highest-ranked pages, page labels and recent conversation. The prompt asks for citations and directs the model to abstain when the evidence is insufficient.
 
 [![ContextLens architecture showing indexing, hybrid retrieval, ColBERTv2 reranking and evaluation](RAG/system_architecture.png)](RAG/system_architecture.png)
 
@@ -74,7 +95,7 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Set `GROQ_API_KEY` in your local `.env` for chat and live evaluation. Download and index the official [NIST AI Risk Management Framework 1.0](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf) for the demo.
+Set `GEMINI_API_KEY` in your local `.env` for chat and live evaluation. The alternate spelling `GEMENI_API_KEY` also works. If both are present, the standard spelling takes priority. Chat and the Ragas judge default to `gemini-3.1-flash-lite` through [Google's OpenAI-compatible endpoint](https://ai.google.dev/gemini-api/docs/openai). Only a Google key is required. Restart the app after changing keys. Download and index the official [NIST AI Risk Management Framework 1.0](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf) for the demo.
 
 ```bash
 curl -fL https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf -o AI_Risk_Management.pdf
@@ -82,7 +103,7 @@ python -c 'from RAG.pipeline import RAGPipeline; RAGPipeline(use_reranker=False)
 python main.py
 ```
 
-Run the indexing command above once for older indexes that lack `index_config.json`. When you supply source files, `ingest()` automatically rebuilds if the embedding model, chunk sizes, or overlap changed. Use `force=True` when the documents themselves change. The API and evaluator load an existing index without source files, so they require matching settings. For a custom embedding model, pass the same model name to `python -m RAG.eval --embedding-model MODEL`.
+Edit [`RAG/config.py`](RAG/config.py) to change shared defaults. Restart the app after a change. When the chunk sizes, overlap or embedding model change, the app and evaluator automatically rebuild an incompatible saved index using the recorded input paths. Older indexes use file metadata from the document store. All original files must be available to rebuild. If any are missing, restore them or supply the complete set explicitly with `ingest(paths, force=True)`. Use that same call when the file contents change. Only load indexes from trusted sources.
 
 Open [the local app](http://127.0.0.1:7860) and ask **“What are the four functions of the AI Risk Management Framework?”** The first run may download model weights. The API docs are at [`/docs`](http://127.0.0.1:7860/docs).
 
@@ -117,7 +138,12 @@ python -m RAG.eval > rag_index/pylate.json
 python -m RAG.eval --reranker-model BAAI/bge-reranker-base > rag_index/bge.json
 ```
 
-Run `python -m RAG.eval --top-k 15` to change the candidate limit without rebuilding the index. Use `--passages-per-page 1` to compare with a single passage per page. Use `--leaf-size 256` (default) or `--leaf-size 512` to match the hierarchical index selected with `--index-dir`.
+Run `python -m RAG.eval --top-k 15` to change the candidate limit without rebuilding the index. Use `--passages-per-page 1` to compare with a single passage per page. The evaluator defaults to 128-token leaves and 40-token overlap. The evaluator rejects incompatible overrides on the main chat index. To compare against the earlier settings, build a separate index once and evaluate it with the same settings.
+
+```bash
+python -c 'from RAG.pipeline import RAGPipeline; RAGPipeline(use_reranker=False, chunk_sizes=(1024, 512, 256), chunk_overlap=75).ingest(["AI_Risk_Management.pdf"], index_dir="rag_index/experiments/previous")'
+python -m RAG.eval --index-dir rag_index/experiments/previous --leaf-size 256 --chunk-overlap 75
+```
 
 | Layer | Measurements |
 | --- | --- |
@@ -125,11 +151,41 @@ Run `python -m RAG.eval --top-k 15` to change the candidate limit without rebuil
 | Grounding | Ragas Faithfulness, citation accuracy, abstention, and use of follow-up context. |
 | System | p50 and p95 latency for cache hits and misses, cache isolation across histories, and literal braces in retrieved text. |
 
-Both benchmarks use local retrieval and a stubbed completion by default, so query times exclude Groq. Enable **Live Groq grounding checks** for Quick or run `python -m RAG.eval --live` to measure generation and score each retrieval method with Ragas Context Precision and Context Recall. Live mode sends questions, retrieved excerpts, reference answers and follow-up context to Groq. A full live run can make many API calls and exceed the web app's five-minute timeout. It is available only through `python -m RAG.eval --benchmark full --live`.
+Chat and live answer generation use up to five reranked pages. The ranking benchmark still scores the first three for comparison with earlier results.
+
+### Choose an evaluation mode
+
+Offline retrieval is the default. It measures ranking, query time and cache behaviour using a local answer stub. The two live modes send questions and retrieved evidence to Gemini, and may also send reference answers, generated replies and follow-up history.
+
+| Mode | Quick command | Gemini requests for six questions before reuse or retries |
+| --- | --- | ---: |
+| Offline retrieval | `python -m RAG.eval` | 0 |
+| Live answers | `python -m RAG.eval --live` | 12 |
+| Comprehensive Ragas | `python -m RAG.eval --comprehensive` | About 135 with reranking |
+
+**Live answers** generates one answer and one combined assessment per question. The judge scores relevance, faithfulness and citation accuracy from 0 to 1. These are model estimates with a different scoring procedure from Ragas. Choose **Comprehensive Ragas** for context precision, context recall, claim-level faithfulness, citation checks, abstention and follow-up tests. The previous `--live` behaviour moved to `--comprehensive`.
+
+### Control Gemini usage and resume a run
+
+Both live modes default to **12 new requests per run** and **5 requests per minute** across answer generation and judging. This includes retries. Adjust `--max-requests` and `--rpm` or use the dashboard sliders. These controls apply to a single evaluation process. They cannot guarantee a token limit or reserve quota shared with chat or other processes. The dashboard and JSON `usage` show requests, cache hits and token counts reported by Gemini for this run.
+
+```bash
+python -m RAG.eval --live --max-requests 4 --rpm 5
+python -m RAG.eval --comprehensive --max-requests 12 --rpm 5
+```
+
+The dashboard supports both live modes on Quick. Use the CLI for live runs on all 150 questions by adding `--benchmark full`. The budget stays the same. A fresh comprehensive run will normally pause before completion.
+
+- Each completed response is saved under `.evaluation_cache/` in the index directory. Identical model requests reuse the response across rankings and restarts. Changed questions, prompts, models or evidence produce different keys.
+- When paused, the CLI prints the report and exits with code 3. The dashboard shows the reason and retains offline results. Run the same command again to resume with a fresh request allowance. The dashboard also pauses before starting a call too close to its five-minute timeout.
+- On HTTP 429 the evaluator retries once when Gemini supplies a numeric Retry-After of at most 60 seconds and budget permits. Otherwise wait for quota to reset before resuming.
+- Treat the local cache as private. It can contain answers and quoted source text. Remove that cache directory to force fresh judgments. Chat does not use this evaluation cache.
+
+The `/evaluations` API accepts `mode` (`offline`, `live`, `comprehensive`), `max_requests` (1–150) and `rpm` (1–60). Existing clients using `live: true` get lightweight scoring when `mode` is omitted.
 
 ## Tests
 
-All **48 tests** passed locally on Python 3.12 with the NIST PDF present. Coverage across `RAG`, `server` and `main.py` reached **99.21% of statements** and **97.00% of branches**.
+All **63 tests** passed locally on Python 3.12 with the NIST PDF present. Coverage across `RAG`, `server` and `main.py` reached **98.35% of statements** and **93.01% of branches**.
 
 Run from the project root with the virtual environment active. The tests use local fixtures and mock external model calls. The evidence check reads `AI_Risk_Management.pdf` from the project root and skips if the PDF is absent.
 
@@ -162,14 +218,16 @@ The refactor preserves the saved index format. All 150 benchmark questions retur
 | Path | Responsibility |
 | --- | --- |
 | [`main.py`](main.py) | Starts the web app or runs the saved CLI question |
+| [`RAG/config.py`](RAG/config.py) | Shared model, chunking, search and evaluation defaults |
 | [`RAG/pipeline.py`](RAG/pipeline.py) | `RAGPipeline` coordinates ingestion and queries, manages the cache and keeps chat history |
 | [`RAG/ingestion.py`](RAG/ingestion.py) | `DocumentIngestor` loads documents, splits passages and builds or restores the vector index |
 | [`RAG/retrieval.py`](RAG/retrieval.py) | `HybridRetriever` combines vector and BM25 results and limits passages per page |
 | [`RAG/reranker.py`](RAG/reranker.py) | `ColBERTRerank` caches passage vectors and ranks candidates using PyLate. A cross-encoder is available for comparison |
 | [`RAG/generation.py`](RAG/generation.py) | `AnswerGenerator` formats citations, assembles the prompt and requests an answer |
-| [`RAG/completion.py`](RAG/completion.py) | Shared interface for Groq and the local evaluation recorder |
+| [`RAG/completion.py`](RAG/completion.py) | Shared interface for Gemini and the local evaluation recorder |
 | [`RAG/prompts.py`](RAG/prompts.py) | Chat templates, CLI question, evaluation inputs, and judge prompts |
 | [`RAG/eval.py`](RAG/eval.py) | Benchmark selection, scoring, and JSON reports |
+| [`RAG/evaluation_budget.py`](RAG/evaluation_budget.py) | Gemini request pacing, response checkpoints and usage accounting |
 | [`RAG/evaluation_questions.json`](RAG/evaluation_questions.json) | 150 NIST questions with references and page labels |
 | [`testings/`](testings/) | Pipeline, evaluation, CLI, API, and dashboard tests |
 | [`server/`](server/) | FastAPI endpoints and Gradio UI |

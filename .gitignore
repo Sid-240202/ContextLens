@@ -23,6 +23,7 @@ dist/
 /eval.json
 /eval_top[0-9]*.json
 /rag_index/
+.evaluation_cache/
 .gradio/
 
 # Editor and operating system files

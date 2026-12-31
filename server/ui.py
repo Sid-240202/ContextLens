@@ -41,8 +41,10 @@ def chat(question, history, *, base_url=None):
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 422:
             raise gr.Error("Enter a question between 1 and 8,000 characters.") from exc
+        if exc.response.status_code == 429:
+            raise gr.Error("Gemini quota exceeded. Retry later.") from exc
         if exc.response.status_code == 502:
-            raise gr.Error("Groq could not answer. Check the backend configuration.") from exc
+            raise gr.Error("Gemini could not answer. Check the backend configuration.") from exc
         raise gr.Error("The RAG API could not answer this question.") from exc
     return response.json()["answer"]
 
@@ -116,8 +118,27 @@ def summarize_evaluation(report):
         "",
         "### Generation and grounding",
     ])
-    if generation.get("status") == "skipped":
-        lines.append("Skipped. Enable live Groq checks to measure this section.")
+    if "usage" in report:
+        usage = report["usage"]
+        lines.extend([
+            f"Gemini requests used {usage['requests']} of {usage['limit']} · Cached responses {usage['cache_hits']}",
+            f"Reported tokens · Input {usage['input_tokens']} · Output {usage['output_tokens']} · Total {usage['total_tokens']}",
+        ])
+        if usage['missing_usage']:
+            lines.append(f"Token counts unavailable for {usage['missing_usage']} responses.")
+    if generation.get("status") == "paused":
+        lines.append(f"**Paused.** {generation['reason']} Run again with the same settings to resume.")
+        if report["mode"] == "live":
+            lines.append(f"Scored {len(generation['answerable'])} answers so far.")
+    elif report.get("mode") == "live":
+        lines.extend([
+            "**Combined Gemini assessment**",
+            f"- Relevance — {generation['mean_relevance']:.1%}",
+            f"- Faithfulness — {generation['mean_faithfulness']:.1%}",
+            f"- Citation accuracy — {generation['mean_citation_accuracy']:.1%}",
+        ])
+    elif generation.get("status") == "skipped":
+        lines.append("Skipped. Enable live Gemini checks to measure this section.")
     else:
         faithfulness = generation["mean_faithfulness_on_claims"]
         faithfulness_score = f"{faithfulness:.0%}" if faithfulness is not None else "No claims scored"
@@ -132,11 +153,13 @@ def summarize_evaluation(report):
     return "\n".join(lines)
 
 
-def evaluate(reranker, live, benchmark="quick", *, base_url=None):
+def evaluate(reranker, live, benchmark="quick", max_requests=12, rpm=5, *, base_url=None):
+    mode = live if isinstance(live, str) else ("live" if live else "offline")
     try:
         response = httpx.post(
             f"{base_url or api_url()}/evaluations",
-            json={"reranker": reranker, "live": live, "benchmark": benchmark},
+            json={"reranker": reranker, "mode": mode, "benchmark": benchmark,
+                  "max_requests": max_requests, "rpm": rpm},
             timeout=httpx.Timeout(EVALUATION_TIMEOUT + 15, connect=5.0),
             trust_env=base_url is None,
         )
@@ -174,18 +197,23 @@ def build_ui(*, base_url=None):
                 info="For full live checks run python -m RAG.eval --benchmark full --live from the CLI.",
             )
             reranker = gr.Checkbox(label="Compare hybrid retrieval with reranking", value=True)
-            live = gr.Checkbox(
-                label="Enable live Groq grounding checks",
-                info="Sends evaluation questions, retrieved PDF excerpts, and follow-up history to Groq.",
-                value=False,
+            mode = gr.Radio(
+                choices=[("Offline retrieval (0 calls)", "offline"),
+                         ("Live answers (up to 12 calls for six questions)", "live"),
+                         ("Comprehensive Ragas (about 135 calls before caching)", "comprehensive")],
+                label="Evaluation mode", value="offline",
+                info="Live modes send questions and evidence to Gemini. Responses are cached locally. "
+                     "Rerun to resume. Each run has its own budget.",
             )
+            max_requests = gr.Slider(1, 150, value=12, step=1, label="Maximum Gemini requests per run")
+            rpm = gr.Slider(1, 60, value=5, step=1, label="Maximum requests per minute")
             run = gr.Button("Run evaluation", variant="primary")
             summary = gr.Markdown()
             with gr.Accordion("Detailed results", open=False):
                 details = gr.JSON(label="Evaluation report")
             run.click(
                 partial(evaluate, base_url=base_url),
-                [reranker, live, benchmark],
+                [reranker, mode, benchmark, max_requests, rpm],
                 [summary, details],
                 api_name="evaluate",
             )

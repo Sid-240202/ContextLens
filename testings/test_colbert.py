@@ -34,7 +34,7 @@ class ColBERTTests(unittest.TestCase):
         self.assertEqual(rank.call_args.kwargs["documents_embeddings"], [["vector:alpha", "vector:beta"]])
 
     def test_enable_after_ingestion_prepares_existing_passages(self):
-        with patch.object(pipeline, "HuggingFaceEmbedding"), patch.object(pipeline, "Groq"):
+        with patch.object(pipeline, "HuggingFaceEmbedding"), patch.object(pipeline, "gemini_client"):
             rag = pipeline.RAGPipeline(use_reranker=False)
             rag.nodes = self.nodes
             rag.enable_reranker()

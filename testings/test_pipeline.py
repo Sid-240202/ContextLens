@@ -12,7 +12,7 @@ from RAG import pipeline, reranker
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.object(pipeline, "Groq"))
+        self.enterContext(patch.object(pipeline, "gemini_client"))
         self.enterContext(patch.object(pipeline, "console"))
         self.enterContext(patch.object(pipeline, "HuggingFaceEmbedding",
                                        return_value=MockEmbedding(embed_dim=8)))
@@ -70,9 +70,12 @@ class PipelineTests(unittest.TestCase):
                            {"embedding_model": "other"}):
                 settings.update(change)
                 rag = pipeline.RAGPipeline(**settings)
-                with self.assertRaisesRegex(ValueError, "force=True"):
-                    rag.ingest([], index_dir=index)
-                rag.ingest([source], index_dir=index)
+                rag.ingest([], index_dir=index)
+                saved = json.loads(config.read_text())
+                self.assertEqual(saved["sources"], [str(source.resolve())])
+                self.assertEqual(saved["chunk_sizes"], list(rag.chunk_sizes))
+                self.assertEqual(saved["chunk_overlap"], rag.chunk_overlap)
+                self.assertEqual(saved["embedding_model"], rag._embedding_model_name)
                 rag.ingest([], index_dir=index)
 
             for invalid in (None, "{"):
@@ -80,9 +83,12 @@ class PipelineTests(unittest.TestCase):
                     config.unlink()
                 else:
                     config.write_text(invalid)
-                with self.assertRaisesRegex(ValueError, "force=True"):
-                    rag.ingest([], index_dir=index)
-                rag.ingest([source], index_dir=index)
+                rag.ingest([], index_dir=index)
+                saved = json.loads(config.read_text())
+                self.assertEqual(saved["sources"], [str(source.resolve())])
+                self.assertEqual(saved["chunk_sizes"], list(rag.chunk_sizes))
+                self.assertEqual(saved["chunk_overlap"], rag.chunk_overlap)
+                self.assertEqual(saved["embedding_model"], rag._embedding_model_name)
             with self.assertRaisesRegex(ValueError, "force=True"):
                 rag.ingest([], index_dir=index, force=True)
 

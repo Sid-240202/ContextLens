@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import httpx
 from fastapi.testclient import TestClient
-from groq import APIError, AuthenticationError
+from openai import APIError, AuthenticationError, RateLimitError
 
 from RAG import pipeline
 from server import backend
@@ -37,6 +37,18 @@ class BackendTests(unittest.TestCase):
             self.rag.query.side_effect = error
             self.assertEqual(self.client.post("/chat", json={"question": "test"}).status_code, 502)
         self.assertEqual(self.rag.memory.reset.call_count, 4)
+
+    @patch("server.backend.subprocess.run")
+    def test_gemini_quota_errors(self, run):
+        request = httpx.Request("POST", "https://example.invalid")
+        self.rag.query.side_effect = RateLimitError(
+            "limit", response=httpx.Response(429, request=request), body=None
+        )
+        run.return_value = subprocess.CompletedProcess([], 1, "", "RateLimitError: RESOURCE_EXHAUSTED")
+        for path, payload in [("/chat", {"question": "question"}), ("/evaluations", {"live": True})]:
+            response = self.client.post(path, json=payload)
+            self.assertEqual(response.status_code, 429)
+            self.assertIn("Gemini quota", response.json()["detail"])
 
     @patch("server.backend.subprocess.run")
     def test_benchmark_arguments_and_live_guard(self, run):
@@ -80,3 +92,21 @@ class StartupTests(unittest.TestCase):
                 (Path(directory) / name).touch()
             self.assertIs(backend.load_pipeline(), factory.return_value)
             factory.return_value.ingest.assert_called_once_with([])
+
+
+class EvaluationModeTests(unittest.TestCase):
+    @patch("server.backend.load_pipeline")
+    @patch("server.backend.subprocess.run")
+    def test_comprehensive_budget_and_pause(self, run, load):
+        run.return_value = subprocess.CompletedProcess([], 3, '{"generation":{"status":"paused"}}')
+        with TestClient(backend.app) as client:
+            options = dict(mode="comprehensive", max_requests=7, rpm=4)
+            result = client.post("/evaluations", json=options)
+            self.assertEqual(result.json()["generation"]["status"], "paused")
+            cmd = run.call_args.args[0]
+            self.assertIn("--comprehensive", cmd)
+            self.assertEqual(cmd[cmd.index("--max-requests") + 1], "7")
+            self.assertEqual(cmd[cmd.index("--rpm") + 1], "4")
+            for bad in ({"benchmark": "full"}, {"max_requests": 0}, {"rpm": 0}):
+                self.assertEqual(client.post("/evaluations", json=options | bad).status_code, 422)
+            run.assert_called_once()

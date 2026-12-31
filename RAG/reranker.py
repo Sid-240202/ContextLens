@@ -11,7 +11,7 @@ from llama_index.postprocessor.sbert_rerank import SentenceTransformerRerank
 from pydantic import BaseModel, PrivateAttr
 
 
-COLBERT_MODEL = "colbert-ir/colbertv2.0"
+from .config import COLBERT_MODEL
 
 
 class ColBERTRerank(BaseModel):

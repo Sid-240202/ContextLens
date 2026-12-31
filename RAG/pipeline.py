@@ -1,8 +1,6 @@
 # Let type hints refer to classes before Python loads them.
 from __future__ import annotations
 
-# Read the Groq API key from the environment.
-import os
 # Measure how long a question takes to answer.
 import time
 # Build and check file and folder paths.
@@ -12,8 +10,6 @@ from typing import Any, Dict, List, Optional
 
 # Reuse recent answers until they expire or the cache fills up.
 from cachetools import TTLCache
-# Send the question and supporting passages to Groq for an answer.
-from groq import Groq
 from llama_index.core import VectorStoreIndex
 from llama_index.core.llms import ChatMessage
 # Keep recent conversation within a size limit.
@@ -35,7 +31,12 @@ from dotenv import load_dotenv
 
 # Delegate document loading, ranking and answer preparation to their own modules.
 from . import prompts
-from .completion import CompletionClient
+from .completion import CompletionClient, gemini_client
+from .config import (
+    CHUNK_OVERLAP, CHUNK_SIZES, DEFAULT_EMBEDDING, DEFAULT_INDEX_DIR, DEFAULT_MODEL,
+    DEFAULT_PASSAGES_PER_PAGE, DEFAULT_TOP_K, DEFAULT_TOP_N_RERANK, PROJECT_ROOT,
+    TOP_K_OPTIONS as TOP_K_OPTIONS,
+)
 from .generation import AnswerGenerator
 from .ingestion import DocumentIngestor
 from .reranker import COLBERT_MODEL, ColBERTRerank, _make_reranker, rerank_passages
@@ -46,20 +47,6 @@ from .retrieval import (
     _source_page as _source_page,  # Keep the existing metadata helper available to callers.
     build_keyword_index,
 )
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_INDEX_DIR = PROJECT_ROOT / "rag_index"
-DEFAULT_EMBEDDING = "BAAI/bge-small-en-v1.5"
-TOP_K_OPTIONS = [5, 10, 15, 20]
-
-# PyLate ColBERTv2 on six NIST questions with 80% semantic search and 20% BM25.
-# Up to two passages per page. Timings use precomputed vectors and a local answer stub.
-# top_k | MRR@3  | nDCG@3 | Median warm query time
-#     5 | 66.67% | 60.22% | 21.45 ms
-#    10 | 91.67% | 87.40% | 21.21 ms  <-- Highest MRR and nDCG on this set
-#    15 | 83.33% | 83.63% | 21.64 ms
-#    20 | 83.33% | 83.63% | 21.34 ms
-DEFAULT_TOP_K = 10
 
 load_dotenv(PROJECT_ROOT / ".env")
 console = Console()
@@ -76,12 +63,12 @@ class RAGPipeline:
         embedding_model: str = DEFAULT_EMBEDDING,
         reranker_model: str = COLBERT_MODEL,
         top_k: int = DEFAULT_TOP_K,
-        top_n_rerank: int = 3,
+        top_n_rerank: int = DEFAULT_TOP_N_RERANK,
         max_tokens: int = 1024,
-        llm_model: str = "openai/gpt-oss-120b",
-        chunk_sizes: tuple[int, ...] = (1024, 512, 256),
-        chunk_overlap: int = 75,
-        passages_per_page: int = 2,
+        llm_model: str = DEFAULT_MODEL,
+        chunk_sizes: tuple[int, ...] = CHUNK_SIZES,
+        chunk_overlap: int = CHUNK_OVERLAP,
+        passages_per_page: int = DEFAULT_PASSAGES_PER_PAGE,
     ):
         """Set up the models, search limits, conversation memory and temporary answer cache."""
         self.system_prompt = prompts.system_prompt if system_prompt is None else system_prompt
@@ -117,7 +104,7 @@ class RAGPipeline:
             chat_store=SimpleChatStore(),
             chat_store_key="default",
         )
-        self.client: CompletionClient = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+        self.client: CompletionClient = gemini_client()
 
     def _prepare_passages(self) -> None:
         """Build the ColBERT token cache once per index load, before serving queries."""
@@ -173,7 +160,7 @@ class RAGPipeline:
     def query(
         self, question: Optional[str] = None, use_cache: bool = True, show_sources: bool = True
     ) -> str:
-        """Reuse a matching answer or search the documents and ask Groq. Save the exchange for
+        """Reuse a matching answer or search the documents and ask Gemini. Save the exchange for
         follow-up questions."""
 
         t0 = time.perf_counter()

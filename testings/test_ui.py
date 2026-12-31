@@ -42,7 +42,7 @@ class InterfaceTests(unittest.TestCase):
                 with self.assertRaises(ui.gr.Error):
                     fn(*args)
             post.side_effect = None
-            for code in (422, 502, 500):
+            for code in (422, 429, 502, 500):
                 post.return_value = response({"detail": "failed"} if code == 422 else {}, code)
                 with self.assertRaises(ui.gr.Error):
                     fn(*args)

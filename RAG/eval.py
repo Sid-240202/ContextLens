@@ -9,8 +9,6 @@ import argparse
 import json
 # Calculate ranking discounts, select a timing percentile and handle missing scores.
 import math
-# Read the Groq API key from the environment.
-import os
 # Ignore differences in punctuation and spacing when checking for duplicate questions.
 import re
 # Close resources when evaluation ends, even if a check fails.
@@ -24,33 +22,28 @@ from pathlib import Path
 # mean calculates the average score. median finds the middle response time.
 from statistics import mean, median
 # Measure elapsed time for each test request.
-from time import perf_counter
-# TYPE_CHECKING limits imports to code analysis. Unpack describes the named inputs accepted by
-# the recorder.
-from typing import TYPE_CHECKING, Unpack
+from time import monotonic, perf_counter
+from typing import TYPE_CHECKING
 # Temporarily replace part of the pipeline to observe or isolate a test.
 from unittest.mock import patch
 
-# ChatCompletion holds a full reply. ChatCompletionMessage holds the assistant's text.
-# ChatCompletionMessageParam describes an incoming chat message.
-from groq.types.chat import ChatCompletion, ChatCompletionMessage, ChatCompletionMessageParam
-# Wrap one possible answer and the reason generation ended.
-from groq.types.chat.chat_completion import Choice
 # Check that extracted citations contain the expected fields and value types.
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from .evaluation_budget import EvaluationBudget
 
 # Provide test questions, sample conversations and judging instructions.
-from RAG import prompts
+from . import config, prompts
 
-# Describe the client, the operation that generates a reply and the request fields it accepts.
-from .completion import CompletionClient, CompletionEndpoint, CompletionRequest
+# Keep the recorder available from RAG.eval for existing callers.
+from .completion import CompletionClient, CompletionRecorder as CompletionRecorder
 
 if TYPE_CHECKING:
     # Describe the system under test without loading its models here.
     from .pipeline import RAGPipeline
 
 
-PDF = "AI_Risk_Management.pdf"
+PDF = config.DEFAULT_DOCUMENT.name
 
 
 @dataclass(frozen=True)
@@ -114,41 +107,6 @@ def rank_metrics(rows, expected_pages, k):
         "mrr": 1 / relevant_ranks[0] if relevant_ranks else 0.0,
         "ndcg": sum(1 / math.log2(rank + 1) for rank in relevant_ranks) / ideal if ideal else 0.0,
     }
-
-
-@dataclass(frozen=True)
-class RecordedChat:
-    """Give the recorder the same chat interface as the live client."""
-    completions: CompletionEndpoint
-
-
-class CompletionRecorder:
-    """Save the messages sent for each answer so tests can check what the model received."""
-
-    def __init__(self, delegate: CompletionEndpoint | None = None) -> None:
-        """Start an empty request log and optionally connect the recorder to a live client."""
-        self.delegate = delegate
-        self.requests: list[list[ChatCompletionMessageParam]] = []
-        self.chat = RecordedChat(completions=self)
-
-    def create(self, **kwargs: Unpack[CompletionRequest]) -> ChatCompletion:
-        """Record the request, then return a numbered test reply or forward the request to Groq."""
-        self.requests.append(kwargs["messages"])
-        if self.delegate is not None:
-            return self.delegate.create(**kwargs)
-        message = ChatCompletionMessage(
-            role="assistant", content=f"Local completion {len(self.requests)}"
-        )
-        return ChatCompletion(
-            id=f"local-{len(self.requests)}",
-            choices=[Choice(finish_reason="stop", index=0, message=message)],
-            created=0,
-            model=kwargs["model"],
-            object="chat.completion",
-        )
-
-    def close(self) -> None:
-        """Allow normal client cleanup. The caller manages any live connection."""
 
 
 def score_retrieval_arm(rows, case, k, metrics=None):
@@ -451,31 +409,113 @@ def evaluate_generation(
     }
 
 
+class AnswerScores(BaseModel):
+    """Each score is a fraction from zero to one."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    relevance: float = Field(ge=0, le=1)
+    faithfulness: float = Field(ge=0, le=1)
+    citation_accuracy: float = Field(ge=0, le=1)
+
+
+def evaluate_answers(rag, client, judge, judge_model, source_rows, cases, results):
+    """Generate one answer and obtain all three scores in one extra request."""
+    rag.client = client
+    for case in cases:
+        rag.memory.reset()
+        source_rows.clear()
+        answer = rag.query(case.question, use_cache=False)
+        evidence = [{key: row[key] for key in ("source", "page", "text")}
+                    for row in source_rows[-1]]
+        data = dict(question=case.question, reference=case.reference, answer=answer, evidence=evidence)
+        response = judge.chat.completions.create(
+            model=judge_model, max_tokens=512, response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": prompts.COMBINED_JUDGE_PROMPT},
+                {"role": "user", "content": json.dumps(data)},
+            ],
+        )
+        scores = AnswerScores.model_validate_json(response.choices[0].message.content or "")
+        results.append({"id": case.id, "question": case.question, "answer": answer, **scores.model_dump()})
+    return dict(status="complete", judge_model=judge_model, answerable=results,
+                **{"mean_" + k: mean(row[k] for row in results) for k in AnswerScores.model_fields})
+
+
+def run_live(report, rag, source_rows, cases, args, budget, resources):
+    """Keep retrieval available even when Gemini runs out of quota mid-evaluation."""
+    from .completion import gemini_client
+
+    client = resources.enter_context(gemini_client(budget=budget))
+    judge = resources.enter_context(gemini_client(budget=budget))
+    model = args.judge_model or rag.llm_model
+    partial = []
+    try:
+        if args.live:
+            report["generation"] = evaluate_answers(rag, client, judge, model, source_rows, cases, partial)
+        else:
+            from ragas.llms import llm_factory
+            from ragas.metrics.collections import ContextPrecisionWithReference, ContextRecall, Faithfulness
+
+            llm = llm_factory(model, provider="openai", client=judge)
+            metrics = {"context_precision": ContextPrecisionWithReference(llm=llm),
+                       "context_recall": ContextRecall(llm=llm)}
+            report["retrieval"] = evaluate_retrieval(
+                rag, source_rows, args.skip_reranker, metrics, cases=cases
+            )
+            report["generation"] = evaluate_generation(
+                rag, client, model, source_rows, llm, Faithfulness(llm=llm), cases=cases
+            )
+    except Exception as exc:
+        # The SDK and Ragas wrap rate-limit errors differently.
+        if not budget.paused:
+            if budget.last_path:
+                budget.last_path.unlink(missing_ok=True)
+            if isinstance(exc, ValidationError):
+                budget.paused = "Invalid judge scores."
+            else:
+                raise
+        report["generation"] = dict(status="paused", reason=budget.paused, answerable=partial)
+        return False
+    return True
+
+
 def main():
     """Read the options, open the saved index, run the selected checks and print a JSON
     report."""
+    started = monotonic()
     # Use the same candidate limit as chat unless the caller overrides it.
     from . import pipeline
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--top-k", type=int, default=pipeline.DEFAULT_TOP_K,
+        "--top-k", type=int, default=config.DEFAULT_TOP_K,
         help=f"Candidate page limit before reranking (minimum 5, default %(default)s, "
-             f"tested values {pipeline.TOP_K_OPTIONS})",
+             f"tested values {config.TOP_K_OPTIONS})",
     )
     parser.add_argument("--benchmark", choices=("quick", "full"), default="quick",
                         help="Run the original 6 questions or all 150 NIST questions")
-    parser.add_argument("--passages-per-page", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--leaf-size", type=int, choices=(256, 512), default=256)
+    parser.add_argument("--passages-per-page", type=int, choices=(1, 2), default=config.DEFAULT_PASSAGES_PER_PAGE)
+    parser.add_argument("--leaf-size", type=int, choices=sorted(config.CHUNK_PRESETS),
+                        default=config.CHUNK_SIZES[-1])
+    parser.add_argument("--chunk-overlap", type=int, default=config.CHUNK_OVERLAP)
     parser.add_argument("--index-dir", type=Path)
     parser.add_argument("--embedding-model", default=None)
-    parser.add_argument("--reranker-model", default=pipeline.COLBERT_MODEL)
+    parser.add_argument("--reranker-model", default=config.COLBERT_MODEL)
     parser.add_argument("--skip-reranker", action="store_true", help="Run only the hybrid retrieval arm")
-    parser.add_argument("--live", action="store_true", help="Send questions, retrieved excerpts and judge requests to Groq")
-    parser.add_argument("--judge-model", help="Groq judge model, defaults to the pipeline model")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--live", action="store_true", help="One answer and one combined judge per question")
+    modes.add_argument("--comprehensive", action="store_true", help="Run detailed Ragas checks")
+    parser.add_argument("--max-requests", type=int, default=12, help="Hard cap per run, including retries")
+    parser.add_argument("--rpm", type=int, default=5, help="Maximum Gemini requests per minute")
+    parser.add_argument("--web-timeout", type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--judge-model", help="Gemini judge model, defaults to the pipeline model")
     parser.add_argument("--repeats", type=int, default=10, help="Number of cache timing trials")
     args = parser.parse_args()
     cases = FULL_CASES if args.benchmark == "full" else RETRIEVAL_CASES
+    if args.max_requests < 1 or args.rpm < 1:
+        parser.error("--max-requests and --rpm must be positive")
+    mode = "live" if args.live else "comprehensive" if args.comprehensive else "offline"
+    if not 0 <= args.chunk_overlap < args.leaf_size:
+        parser.error("--chunk-overlap must be nonnegative and smaller than the leaf size")
     if args.top_k < 5:
         parser.error("--top-k must be at least 5 for the hybrid@5 comparison")
     if args.repeats < 1:
@@ -484,7 +524,13 @@ def main():
     # Keep pipeline output out of the JSON report.
     from rich.console import Console
 
-    index_dir = (args.index_dir or pipeline.DEFAULT_INDEX_DIR).expanduser()
+    index_dir = (args.index_dir or config.DEFAULT_INDEX_DIR).expanduser()
+    if index_dir.resolve() == config.DEFAULT_INDEX_DIR.resolve() and (
+        config.CHUNK_PRESETS[args.leaf_size] != config.CHUNK_SIZES
+        or args.chunk_overlap != config.CHUNK_OVERLAP
+        or (args.embedding_model or config.DEFAULT_EMBEDDING) != config.DEFAULT_EMBEDDING
+    ):
+        parser.error("Use a separate --index-dir for experiments to preserve the chat index.")
     if not all((index_dir / name).is_file() for name in ("docstore.json", "nodes.pkl")):
         parser.error(f"Expected an existing, trusted PDF index at {index_dir}")
 
@@ -497,42 +543,15 @@ def main():
     ):
         settings = {
             "use_reranker": not args.skip_reranker,
-            "embedding_model": args.embedding_model or pipeline.DEFAULT_EMBEDDING,
+            "embedding_model": args.embedding_model or config.DEFAULT_EMBEDDING,
             "reranker_model": args.reranker_model,
             "passages_per_page": args.passages_per_page,
-            "chunk_sizes": (1024, 512, 256) if args.leaf_size == 256 else (1024, 512),
+            "chunk_sizes": config.CHUNK_PRESETS[args.leaf_size],
+            "chunk_overlap": args.chunk_overlap,
             "top_k": args.top_k,
-            "top_n_rerank": 3,
         }
-        retrieval_metrics = {}
-        if args.live:
-            # Connect to Groq through its OpenAI-compatible interface.
-            from openai import OpenAI
-            # Let the evaluation library use the selected model as a judge.
-            from ragas.llms import llm_factory
-            # ContextPrecisionWithReference checks whether useful passages rank early.
-            # ContextRecall checks coverage of the reference answer. Faithfulness checks
-            # whether the passages support the generated answer.
-            from ragas.metrics.collections import ContextPrecisionWithReference, ContextRecall, Faithfulness
-
+        with patch.object(pipeline, "gemini_client", return_value=recorder):
             rag = pipeline.RAGPipeline(**settings)
-            judge_model = args.judge_model or rag.llm_model
-            client = resources.enter_context(
-                OpenAI(
-                    api_key=os.environ["GROQ_API_KEY"],
-                    base_url="https://api.groq.com/openai/v1",
-                )
-            )
-            llm = llm_factory(judge_model, provider="groq", client=client)
-            faithfulness_metric = Faithfulness(llm=llm)
-            retrieval_metrics = {
-                "context_precision": ContextPrecisionWithReference(llm=llm),
-                "context_recall": ContextRecall(llm=llm),
-            }
-        else:
-            with patch.object(pipeline, "Groq", return_value=recorder):
-                rag = pipeline.RAGPipeline(**settings)
-        live_client = rag.client if args.live else None
         rag.ingest([], index_dir=index_dir)
         if PDF not in {node.metadata.get("file_name") for node in rag.nodes}:
             parser.error(f"Retrieval labels require an index containing {PDF}")
@@ -551,17 +570,24 @@ def main():
             "source": PDF,
             "passages_per_page": args.passages_per_page,
             "leaf_size": args.leaf_size,
+            "chunk_sizes": settings["chunk_sizes"],
+            "chunk_overlap": args.chunk_overlap,
+            "embedding_model": settings["embedding_model"],
             "top_k": args.top_k,
             "reranker_enabled": not args.skip_reranker,
-            "retrieval": evaluate_retrieval(rag, source_rows, args.skip_reranker, retrieval_metrics, cases=cases),
+            "retrieval": evaluate_retrieval(rag, source_rows, args.skip_reranker, cases=cases),
             "system": evaluate_system(rag, recorder, pipeline.ChatMessage, args.repeats),
         }
-        if live_client is not None:
-            report["generation"] = evaluate_generation(
-                rag, live_client, judge_model, source_rows, llm, faithfulness_metric, cases=cases
-            )
+        report["mode"] = mode
+        if mode != "offline":
+            deadline = started + args.web_timeout - 65 if args.web_timeout else None
+            budget = EvaluationBudget(index_dir / ".evaluation_cache", args.max_requests, args.rpm, deadline)
+            report["usage"] = budget.usage
+            if not run_live(report, rag, source_rows, cases, args, budget, resources):
+                print(json.dumps(report, indent=2))
+                return 3
         else:
-            report["generation"] = {"status": "skipped", "reason": "Run with --live to score Groq answers."}
+            report["generation"] = {"status": "skipped", "reason": "Offline evaluation"}
 
     print(json.dumps(report, indent=2))
     return 0 if report["system"]["passed"] else 1

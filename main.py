@@ -3,7 +3,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-DEFAULT_DOCUMENT = Path(__file__).resolve().parent / "AI_Risk_Management.pdf"
+if __package__:
+    from .RAG.config import DEFAULT_DOCUMENT
+else:
+    from RAG.config import DEFAULT_DOCUMENT
+
 WEB_HOST = "127.0.0.1"
 WEB_PORT = 7860
 

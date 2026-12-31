@@ -20,3 +20,27 @@ class CompletionTests(unittest.TestCase):
         result = client.chat.completions.create(**request)
         self.assertEqual(result.model, "fixture")
         self.assertEqual(client.requests, target.requests)
+
+
+class GeminiTests(unittest.TestCase):
+    def test_key_names_and_destination(self):
+        import os
+        from unittest.mock import patch
+        from RAG.completion import gemini_client
+
+        for env, expected in [
+            ({"GEMENI_API_KEY": "alternate"}, "alternate"),
+            ({"GEMINI_API_KEY": "standard", "GEMENI_API_KEY": "alternate"}, "standard"),
+        ]:
+            with patch.dict(os.environ, env, clear=True), gemini_client() as client:
+                self.assertEqual(client.api_key, expected)
+                self.assertEqual(str(client.base_url), "https://generativelanguage.googleapis.com/v1beta/openai/")
+
+    def test_missing_gemini_key_fails_locally(self):
+        import os
+        from unittest.mock import patch
+        from RAG.completion import gemini_client
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "unrelated"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "GEMINI_API_KEY"):
+                gemini_client()

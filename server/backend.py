@@ -9,7 +9,7 @@ from threading import Lock
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from groq import APIError, AuthenticationError
+from openai import APIError, AuthenticationError, RateLimitError
 from pydantic import BaseModel, Field
 
 MAX_HISTORY_MESSAGES = 20
@@ -33,12 +33,15 @@ class ChatResponse(BaseModel):
 
 class EvaluationRequest(BaseModel):
     reranker: bool = True
-    live: bool = False
+    live: bool = False  # Older clients can still request lightweight evaluation.
+    mode: Literal["offline", "live", "comprehensive"] | None = None
+    max_requests: int = Field(default=12, ge=1, le=150)
+    rpm: int = Field(default=5, ge=1, le=60)
     benchmark: Literal["quick", "full"] = "quick"
 
 
 def load_pipeline():
-    if "." in __package__:
+    if __package__ and "." in __package__:
         from ..RAG.pipeline import DEFAULT_INDEX_DIR, RAGPipeline
     else:
         from RAG.pipeline import DEFAULT_INDEX_DIR, RAGPipeline
@@ -82,10 +85,12 @@ def chat(body: ChatRequest, request: Request):
             for turn in body.history:
                 pipeline.memory.put(ChatMessage(role=turn.role, content=turn.content))
             answer = pipeline.query(question, use_cache=False, show_sources=False)
+        except RateLimitError as exc:
+            raise HTTPException(status_code=429, detail="Gemini quota exceeded. Retry later.") from exc
         except AuthenticationError as exc:
-            raise HTTPException(status_code=502, detail="Groq rejected the backend API key.") from exc
+            raise HTTPException(status_code=502, detail="Gemini rejected the backend API key.") from exc
         except APIError as exc:
-            raise HTTPException(status_code=502, detail="Groq could not complete the request.") from exc
+            raise HTTPException(status_code=502, detail="Gemini could not complete the request.") from exc
         finally:
             pipeline.memory.reset()
     return ChatResponse(answer=answer)
@@ -94,13 +99,15 @@ def chat(body: ChatRequest, request: Request):
 @app.post("/evaluations")
 def run_evaluation(body: EvaluationRequest, request: Request):
     # The evaluator instruments the pipeline, so run it outside the chat process.
-    if body.live and body.benchmark == "full":
-        raise HTTPException(status_code=422, detail="Use python -m RAG.eval --benchmark full --live for all 150 live checks.")
+    mode = body.mode or ("live" if body.live else "offline")
+    if mode != "offline" and body.benchmark == "full":
+        raise HTTPException(status_code=422, detail="Use the CLI for live evaluations of all 150 questions.")
     command = [sys.executable, "-B", "-m", "RAG.eval", "--benchmark", body.benchmark]
     if not body.reranker:
         command.append("--skip-reranker")
-    if body.live:
-        command.append("--live")
+    if mode != "offline":
+        command.extend(["--" + mode, "--max-requests", str(body.max_requests),
+                        "--rpm", str(body.rpm), "--web-timeout", str(EVALUATION_TIMEOUT)])
 
     lock = request.app.state.evaluation_lock
     if not lock.acquire(blocking=False):
@@ -109,9 +116,13 @@ def run_evaluation(body: EvaluationRequest, request: Request):
         completed = subprocess.run(
             command, cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=EVALUATION_TIMEOUT
         )
-        if completed.returncode not in {0, 1} or not completed.stdout.strip():
+        if completed.returncode not in {0, 1, 3} or not completed.stdout.strip():
+            if mode != "offline" and any(marker in completed.stderr for marker in (
+                "RateLimitError", "RESOURCE_EXHAUSTED", "Error code: 429"
+            )):
+                raise HTTPException(status_code=429, detail="Gemini quota exceeded. Retry later or disable live checks.")
             if "AuthenticationError" in completed.stderr:
-                detail = "Groq rejected the API key during the live evaluation."
+                detail = "Gemini rejected the API key during the live evaluation."
             else:
                 detail = "Evaluation failed. Check the saved index and local model availability."
             raise HTTPException(status_code=502, detail=detail)
