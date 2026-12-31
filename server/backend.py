@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 from threading import Lock
@@ -11,6 +12,11 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Request
 from openai import APIError, AuthenticationError, RateLimitError
 from pydantic import BaseModel, Field
+
+if __package__ and "." in __package__:
+    from ..RAG.config import DEFAULT_INDEX_DIR, DEFAULT_TOKEN_BUDGET
+else:
+    from RAG.config import DEFAULT_INDEX_DIR, DEFAULT_TOKEN_BUDGET
 
 MAX_HISTORY_MESSAGES = 20
 EVALUATION_TIMEOUT = 300
@@ -36,6 +42,8 @@ class EvaluationRequest(BaseModel):
     live: bool = False  # Older clients can still request lightweight evaluation.
     mode: Literal["offline", "live", "comprehensive"] | None = None
     max_requests: int = Field(default=12, ge=1, le=150)
+    use_cache: bool = True
+    token_budget: int = Field(default=DEFAULT_TOKEN_BUDGET, ge=1)
     rpm: int = Field(default=5, ge=1, le=60)
     benchmark: Literal["quick", "full"] = "quick"
 
@@ -96,6 +104,30 @@ def chat(body: ChatRequest, request: Request):
     return ChatResponse(answer=answer)
 
 
+@app.delete("/evaluations/cache")
+def clear_evaluation_cache(request: Request, confirm: bool = False):
+    """Delete only hashed Gemini response files for the default web index."""
+    if not confirm:
+        raise HTTPException(status_code=422, detail="Confirm cache deletion first.")
+    lock = request.app.state.evaluation_lock
+    if not lock.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Wait for the running evaluation to finish.")
+    try:
+        directory = DEFAULT_INDEX_DIR / ".evaluation_cache"
+        if directory.is_symlink() or DEFAULT_INDEX_DIR.is_symlink():
+            raise HTTPException(status_code=409, detail="Refusing to clear a linked cache folder.")
+        deleted = 0
+        for path in directory.glob("*.json"):
+            if re.fullmatch(r"[0-9a-f]{64}\.json", path.name) and not path.is_symlink() and path.is_file():
+                path.unlink()
+                deleted += 1
+        return {"deleted": deleted}
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Could not clear all evaluation responses.") from exc
+    finally:
+        lock.release()
+
+
 @app.post("/evaluations")
 def run_evaluation(body: EvaluationRequest, request: Request):
     # The evaluator instruments the pipeline, so run it outside the chat process.
@@ -106,8 +138,10 @@ def run_evaluation(body: EvaluationRequest, request: Request):
     if not body.reranker:
         command.append("--skip-reranker")
     if mode != "offline":
+        if not body.use_cache:
+            command.append("--no-cache")
         command.extend(["--" + mode, "--max-requests", str(body.max_requests),
-                        "--rpm", str(body.rpm), "--web-timeout", str(EVALUATION_TIMEOUT)])
+                        "--token-budget", str(body.token_budget), "--rpm", str(body.rpm), "--web-timeout", str(EVALUATION_TIMEOUT)])
 
     lock = request.app.state.evaluation_lock
     if not lock.acquire(blocking=False):

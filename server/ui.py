@@ -6,7 +6,7 @@ import os
 import gradio as gr
 import httpx
 
-from .backend import EVALUATION_TIMEOUT, MAX_HISTORY_MESSAGES
+from .backend import DEFAULT_TOKEN_BUDGET, EVALUATION_TIMEOUT, MAX_HISTORY_MESSAGES
 
 
 def api_url():
@@ -124,10 +124,24 @@ def summarize_evaluation(report):
             f"Gemini requests used {usage['requests']} of {usage['limit']} · Cached responses {usage['cache_hits']}",
             f"Reported tokens · Input {usage['input_tokens']} · Output {usage['output_tokens']} · Total {usage['total_tokens']}",
         ])
+        if usage.get("cache_enabled") is False:
+            lines.append("Fresh run · Cache disabled · No responses saved")
+        elif "cache_hit_ratio" in usage:
+            ratio = usage["cache_hit_ratio"]
+            percent = "N/A" if ratio is None else f"{ratio:.1%}"
+            lines.append(f"Cache hit ratio {percent} · Misses {usage['cache_misses']} · "
+                         f"Estimated tokens saved {usage['estimated_tokens_saved']:,}")
+            if usage["cached_missing_usage"]:
+                lines.append(f"Excluded {usage['cached_missing_usage']} hits without token counts.")
+        if "token_budget" in usage:
+            remaining = max(0, usage["token_budget"] - usage["total_tokens"])
+            lines.append(f"Token budget {usage['token_budget']:,} · Remaining {remaining:,} based on reported usage")
         if usage['missing_usage']:
             lines.append(f"Token counts unavailable for {usage['missing_usage']} responses.")
     if generation.get("status") == "paused":
-        lines.append(f"**Paused.** {generation['reason']} Run again with the same settings to resume.")
+        hint = ("Run again with the same settings to resume." if report.get("usage", {}).get("cache_enabled", True)
+                else "Fresh runs restart from the beginning.")
+        lines.append(f"**Paused.** {generation['reason']} {hint}")
         if report["mode"] == "live":
             lines.append(f"Scored {len(generation['answerable'])} answers so far.")
     elif report.get("mode") == "live":
@@ -153,13 +167,13 @@ def summarize_evaluation(report):
     return "\n".join(lines)
 
 
-def evaluate(reranker, live, benchmark="quick", max_requests=12, rpm=5, *, base_url=None):
+def evaluate(reranker, live, benchmark="quick", max_requests=12, rpm=5, token_budget=DEFAULT_TOKEN_BUDGET, use_cache=True, *, base_url=None):
     mode = live if isinstance(live, str) else ("live" if live else "offline")
     try:
         response = httpx.post(
             f"{base_url or api_url()}/evaluations",
             json={"reranker": reranker, "mode": mode, "benchmark": benchmark,
-                  "max_requests": max_requests, "rpm": rpm},
+                  "max_requests": max_requests, "rpm": rpm, "token_budget": token_budget, "use_cache": use_cache},
             timeout=httpx.Timeout(EVALUATION_TIMEOUT + 15, connect=5.0),
             trust_env=base_url is None,
         )
@@ -176,6 +190,21 @@ def evaluate(reranker, live, benchmark="quick", max_requests=12, rpm=5, *, base_
         raise gr.Error(detail) from exc
     report = response.json()
     return summarize_evaluation(report), report
+
+
+def clear_cache(confirmed, *, base_url=None):
+    """Require an explicit confirmation for each deletion."""
+    if not confirmed:
+        raise gr.Error("Tick the confirmation box before clearing saved responses.")
+    try:
+        response = httpx.delete(f"{base_url or api_url()}/evaluations/cache", params={"confirm": True},
+                                timeout=15, trust_env=base_url is None)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise gr.Error(exc.response.json()["detail"]) from exc
+    except httpx.RequestError as exc:
+        raise gr.Error("Cannot reach the RAG API.") from exc
+    return False, f"Deleted {response.json()['deleted']} cached responses. The vector index is unchanged."
 
 
 def build_ui(*, base_url=None):
@@ -202,21 +231,35 @@ def build_ui(*, base_url=None):
                          ("Live answers (up to 12 calls for six questions)", "live"),
                          ("Comprehensive Ragas (about 135 calls before caching)", "comprehensive")],
                 label="Evaluation mode", value="offline",
-                info="Live modes send questions and evidence to Gemini. Responses are cached locally. "
-                     "Rerun to resume. Each run has its own budget.",
+                info="Live modes send questions and evidence to Gemini. Each run has its own budget.",
             )
             max_requests = gr.Slider(1, 150, value=12, step=1, label="Maximum Gemini requests per run")
             rpm = gr.Slider(1, 60, value=5, step=1, label="Maximum requests per minute")
+            token_budget = gr.Number(
+                value=DEFAULT_TOKEN_BUDGET, minimum=1, precision=0, label="Token budget per live run",
+                info="Includes input and output across answers and judging. The next request is estimated.",
+            )
+            use_cache = gr.Checkbox(
+                label="Use cached responses", value=True,
+                info="Reuse and save live responses to resume runs. Uncheck for fresh calls without saving. "
+                     "Fresh runs can spend more Gemini tokens. Offline retrieval is unaffected.",
+            )
             run = gr.Button("Run evaluation", variant="primary")
             summary = gr.Markdown()
             with gr.Accordion("Detailed results", open=False):
                 details = gr.JSON(label="Evaluation report")
             run.click(
                 partial(evaluate, base_url=base_url),
-                [reranker, mode, benchmark, max_requests, rpm],
+                [reranker, mode, benchmark, max_requests, rpm, token_budget, use_cache],
                 [summary, details],
                 api_name="evaluate",
             )
+            with gr.Accordion("Manage evaluation cache", open=False):
+                confirm = gr.Checkbox(label="Delete all saved Live Answers and Ragas responses for this index")
+                clear = gr.Button("Clear evaluation cache", variant="stop")
+                status = gr.Markdown()
+                clear.click(partial(clear_cache, base_url=base_url), [confirm], [confirm, status],
+                            api_name="clear_evaluation_cache")
     return demo
 
 

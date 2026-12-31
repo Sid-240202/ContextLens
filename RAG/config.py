@@ -14,6 +14,7 @@ TOP_K_OPTIONS = [5, 10, 15, 20]
 #    15 | 83.33% | 83.63% | 21.64 ms
 #    20 | 83.33% | 83.63% | 21.34 ms
 DEFAULT_TOP_K = 10
+DEFAULT_TOKEN_BUDGET = 20_000
 
 DEFAULT_DOCUMENT = PROJECT_ROOT / "AI_Risk_Management.pdf"
 DEFAULT_MODEL = "gemini-3.1-flash-lite"

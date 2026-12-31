@@ -505,12 +505,18 @@ def main():
     modes.add_argument("--live", action="store_true", help="One answer and one combined judge per question")
     modes.add_argument("--comprehensive", action="store_true", help="Run detailed Ragas checks")
     parser.add_argument("--max-requests", type=int, default=12, help="Hard cap per run, including retries")
+    parser.add_argument("--no-cache", action="store_true",
+                        help="Run live checks without reading or writing cached Gemini responses")
+    parser.add_argument("--token-budget", type=int, default=config.DEFAULT_TOKEN_BUDGET,
+                        help="Estimated input plus output token budget per live run (default: %(default)s)")
     parser.add_argument("--rpm", type=int, default=5, help="Maximum Gemini requests per minute")
     parser.add_argument("--web-timeout", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--judge-model", help="Gemini judge model, defaults to the pipeline model")
     parser.add_argument("--repeats", type=int, default=10, help="Number of cache timing trials")
     args = parser.parse_args()
     cases = FULL_CASES if args.benchmark == "full" else RETRIEVAL_CASES
+    if args.token_budget < 1:
+        parser.error("--token-budget must be positive")
     if args.max_requests < 1 or args.rpm < 1:
         parser.error("--max-requests and --rpm must be positive")
     mode = "live" if args.live else "comprehensive" if args.comprehensive else "offline"
@@ -581,7 +587,8 @@ def main():
         report["mode"] = mode
         if mode != "offline":
             deadline = started + args.web_timeout - 65 if args.web_timeout else None
-            budget = EvaluationBudget(index_dir / ".evaluation_cache", args.max_requests, args.rpm, deadline)
+            budget = EvaluationBudget(index_dir / ".evaluation_cache", args.max_requests, args.rpm, deadline,
+                                      token_budget=args.token_budget, use_cache=not args.no_cache)
             report["usage"] = budget.usage
             if not run_live(report, rag, source_rows, cases, args, budget, resources):
                 print(json.dumps(report, indent=2))

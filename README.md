@@ -167,25 +167,39 @@ Offline retrieval is the default. It measures ranking, query time and cache beha
 
 ### Control Gemini usage and resume a run
 
-Both live modes default to **12 new requests per run** and **5 requests per minute** across answer generation and judging. This includes retries. Adjust `--max-requests` and `--rpm` or use the dashboard sliders. These controls apply to a single evaluation process. They cannot guarantee a token limit or reserve quota shared with chat or other processes. The dashboard and JSON `usage` show requests, cache hits and token counts reported by Gemini for this run.
+Both live modes share **20,000 input and output tokens per run** across answers and judging, with **12 new requests per run** and **5 requests per minute** including retries. Change these defaults in the dashboard or CLI. Cached responses spend neither tokens nor requests.
+
+Before each new call, the evaluator estimates prompt tokens from the JSON request size (one token per three UTF-8 bytes) and reserves the requested output allowance, using 1,024 when unspecified. It pauses if the estimate exceeds the remaining budget. After a response, it counts Gemini's reported total instead of the estimate. Missing usage data pauses further uncached calls. The dashboard and JSON `usage` show the budget and reported usage.
+
+This is a per-run estimate. Actual usage can exceed the budget on the last call. Chat and other processes have separate usage and may draw from the same provider quota.
 
 ```bash
-python -m RAG.eval --live --max-requests 4 --rpm 5
+python -m RAG.eval --live --max-requests 4 --rpm 5 --token-budget 8000
 python -m RAG.eval --comprehensive --max-requests 12 --rpm 5
 ```
 
 The dashboard supports both live modes on Quick. Use the CLI for live runs on all 150 questions by adding `--benchmark full`. The budget stays the same. A fresh comprehensive run will normally pause before completion.
 
+### Replay or refresh live evaluations
+
+Leave **Use cached responses** checked to reuse completed calls and save new ones. Uncheck it or pass `--no-cache` to run fresh Live Answers or Comprehensive Ragas checks. Fresh runs leave existing entries untouched, spend quota on every new call and cannot resume from checkpoints. Offline retrieval is unaffected.
+
+The dashboard and JSON report show the cache hit ratio (hits divided by all lookups, excluding retries) and estimated tokens saved. The estimate sums historical token counts for reused responses. Responses without complete counts are excluded and counted separately. A fresh call could use a different number of tokens.
+
+To remove saved answers and judgments, open **Manage evaluation cache**, tick the confirmation box and click **Clear evaluation cache**. This removes only cached Gemini responses in the default index. It preserves the PDF, vectors and reports. The equivalent API call is `DELETE /evaluations/cache?confirm=true`. Avoid clearing while a separate CLI evaluation is running.
+
+With caching enabled:
+
 - Each completed response is saved under `.evaluation_cache/` in the index directory. Identical model requests reuse the response across rankings and restarts. Changed questions, prompts, models or evidence produce different keys.
-- When paused, the CLI prints the report and exits with code 3. The dashboard shows the reason and retains offline results. Run the same command again to resume with a fresh request allowance. The dashboard also pauses before starting a call too close to its five-minute timeout.
+- When paused, the CLI prints the report and exits with code 3. The dashboard shows the reason and retains offline results. Run the same command again to resume with fresh request and token allowances. If a single request exceeds the entire allowance, increase the token budget to the estimate shown. The dashboard also pauses before starting a call too close to its five-minute timeout.
 - On HTTP 429 the evaluator retries once when Gemini supplies a numeric Retry-After of at most 60 seconds and budget permits. Otherwise wait for quota to reset before resuming.
 - Treat the local cache as private. It can contain answers and quoted source text. Remove that cache directory to force fresh judgments. Chat does not use this evaluation cache.
 
-The `/evaluations` API accepts `mode` (`offline`, `live`, `comprehensive`), `max_requests` (1–150) and `rpm` (1–60). Existing clients using `live: true` get lightweight scoring when `mode` is omitted.
+The `/evaluations` API accepts `mode` (`offline`, `live`, `comprehensive`), `max_requests` (1–150), `rpm` (1–60), `token_budget` (positive integer) and `use_cache` (default true). Existing clients using `live: true` get lightweight scoring when `mode` is omitted.
 
 ## Tests
 
-All **63 tests** passed locally on Python 3.12 with the NIST PDF present. Coverage across `RAG`, `server` and `main.py` reached **98.35% of statements** and **93.01% of branches**.
+All **70 tests** passed locally on Python 3.12 with the NIST PDF present.
 
 Run from the project root with the virtual environment active. The tests use local fixtures and mock external model calls. The evidence check reads `AI_Risk_Management.pdf` from the project root and skips if the PDF is absent.
 

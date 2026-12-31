@@ -78,3 +78,52 @@ class BudgetTests(unittest.TestCase):
         with self.assertRaises(RateLimitError):
             self.ask(budget)
         self.send.assert_not_called()
+
+    def test_token_budget_shared_across_clients_and_cache_free(self):
+        budget = EvaluationBudget(self.folder, 12, 5, token_budget=1120)
+        self.ask(budget)
+        self.ask(budget)
+        with self.assertRaises(RateLimitError):
+            self.ask(budget, "next")
+        self.assertEqual(self.send.call_count, 1)
+        self.assertEqual(budget.usage["total_tokens"], 110)
+        self.assertEqual(budget.usage["cache_hits"], 1)
+        self.assertIn("Token budget", budget.paused)
+
+    def test_missing_usage_stops_new_requests(self):
+        data = reply(httpx.Request("POST", "https://example.org", json={})).json()
+        del data["usage"]
+        self.send.return_value = httpx.Response(200, json=data)
+        self.send.side_effect = None
+        budget = EvaluationBudget(self.folder, 12, 5)
+        self.ask(budget)
+        with self.assertRaises(RateLimitError):
+            self.ask(budget, "next")
+        self.assertEqual(budget.usage["missing_usage"], 1)
+        self.assertEqual(self.send.call_count, 1)
+
+    def test_fresh_mode_preserves_existing_entries(self):
+        self.ask(EvaluationBudget(self.folder, 12, 5))
+        saved = {p: p.stat().st_ino for p in self.folder.iterdir()}
+        fresh = EvaluationBudget(self.folder, 12, 5, use_cache=False)
+        self.ask(fresh)
+        self.ask(fresh, "new")
+        self.assertEqual(fresh.usage["requests"], 2)
+        self.assertIsNone(fresh.usage["cache_hit_ratio"])
+        self.assertEqual(fresh.usage["estimated_tokens_saved"], 0)
+        self.assertEqual(saved, {p: p.stat().st_ino for p in self.folder.iterdir()})
+
+    def test_cached_usage_fallback_and_missing_counts(self):
+        budget = EvaluationBudget(self.folder, 12, 5)
+        self.ask(budget)
+        path = budget.last_path
+        data = json.loads(path.read_text())
+        del data["usage"]["total_tokens"]
+        path.write_text(json.dumps(data))
+        self.ask(budget)
+        del data["usage"]
+        path.write_text(json.dumps(data))
+        self.ask(budget)
+        self.assertEqual(budget.usage["estimated_tokens_saved"], 110)
+        self.assertEqual(budget.usage["cached_missing_usage"], 1)
+        self.assertEqual(budget.usage["cache_hit_ratio"], 2 / 3)

@@ -24,6 +24,16 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
 
 
 class InterfaceTests(unittest.TestCase):
+    @patch("server.ui.httpx.delete")
+    def test_clear_cache_confirmation(self, delete):
+        with self.assertRaises(ui.gr.Error):
+            ui.clear_cache(False)
+        delete.assert_not_called()
+        delete.return_value = response({"deleted": 2})
+        confirmed, status = ui.clear_cache(True)
+        self.assertFalse(confirmed)
+        self.assertIn("Deleted 2", status)
+
     @patch.dict(os.environ, RAG_API_URL="http://local/")
     @patch("server.ui.httpx.post")
     def test_chat_filters_history(self, post):

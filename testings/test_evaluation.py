@@ -181,6 +181,17 @@ class EvaluationTests(unittest.TestCase):
                 self.assertIn(message, err.getvalue())
 
     @patch.dict(os.environ, GEMINI_API_KEY="fake")
+    def test_tiny_token_budget_pauses_before_network(self):
+        import httpx
+        from server.ui import summarize_evaluation
+
+        with patch.object(httpx.HTTPTransport, "handle_request") as send:
+            report = self.run_cli("--live", "--token-budget", "10", expected_exit=3)
+        send.assert_not_called()
+        self.assertEqual(report["usage"]["token_budget"], 10)
+        self.assertIn("Token budget too low", summarize_evaluation(report))
+
+    @patch.dict(os.environ, GEMINI_API_KEY="fake")
     def test_six_lightweight_answers_use_twelve_requests(self):
         import httpx
         from testings.test_evaluation_budget import reply
@@ -215,6 +226,10 @@ class EvaluationTests(unittest.TestCase):
             replay = self.run_cli("--live", index=index)
             self.assertEqual(replay["usage"]["requests"], 0)
             self.assertEqual(replay["usage"]["total_tokens"], 0)
+            self.assertEqual(replay["usage"]["cache_hit_ratio"], 1)
+            self.assertEqual(replay["usage"]["estimated_tokens_saved"], 1320)
+            self.assertEqual(resumed["usage"]["cache_hit_ratio"], .25)
+            self.assertIn("Estimated tokens saved 1,320", summarize_evaluation(replay))
             self.assertEqual(replay["generation"], resumed["generation"])
 
     @patch.dict(os.environ, GEMINI_API_KEY="fake")
